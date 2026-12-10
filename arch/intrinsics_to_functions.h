@@ -34,6 +34,9 @@
 
 #if defined(__x86_64__) && not defined(SWIPE_ARCH_GENERIC)
 #include "arch/x86_64/intrinsics_to_functions.h"
+#elif defined(__aarch64__) && not defined(SWIPE_ARCH_GENERIC)
+// aarch64: the NEON operations (GitHub #36)
+#include "arch/aarch64/intrinsics_to_functions.h"
 #else
 #include "arch/generic/intrinsics_to_functions.h"
 #endif
