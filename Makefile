@@ -73,6 +73,8 @@ ifneq (,$(filter x86_64 amd64, $(MACHINE)))
   ARCH := x86_64
 else ifeq ($(MACHINE),riscv64)
   ARCH := riscv64
+else ifneq (,$(filter aarch64 arm64, $(MACHINE)))
+  ARCH := aarch64
 else
   ARCH := generic
 endif
@@ -217,6 +219,12 @@ ifeq ($(ARCH),x86_64)
 endif
 ARCH_OBJS = $(patsubst %.cc,%.o,$(wildcard arch/$(ARCH)/*.cc))
 ifeq ($(ARCH),riscv64)
+  ARCH_OBJS += arch/generic/cpu_features.o
+endif
+# aarch64: the NEON operations (arch/intrinsics_to_functions.h), the
+# NEON 7-bit kernel and kernel dispatch of arch/aarch64/, and the CPU
+# features of arch/generic/ (NEON is part of the base aarch64 ISA)
+ifeq ($(ARCH),aarch64)
   ARCH_OBJS += arch/generic/cpu_features.o
 endif
 
