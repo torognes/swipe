@@ -238,7 +238,7 @@ auto args_usage(char const * const program_name) -> void
   fprint(out, "  -a, --num_threads=NUM      number of threads to use [1-");
   fprint_integer(out, max_threads);
   fprint(out, "] (1)\n");
-  fprint(out, "  -m, --outfmt=NUM           output format [0,7-9=plain,xml,tsv,tsv+] (0)\n");
+  fprint(out, "  -m, --outfmt=NUM           output format [0,5,7-9=plain,blast,xml,tsv,tsv+] (0)\n");
   fprint(out, "  -I, --show_gis             show gi numbers in results (no)\n");
   fprint(out, "  -p, --symtype=NAME/NUM     symbol type/translation [0-4] (1)\n");
   fprint(out, "  -S, --strand=NAME/NUM      query strands to search [1-3] (3)\n");
@@ -671,7 +671,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
     fatal("No database specified.");
   }
 
-  if (!((parameters.view == OutputFormat::plain) || (parameters.view == OutputFormat::xml) || (parameters.view == OutputFormat::tabular) || (parameters.view == OutputFormat::tabular_with_comments) || (parameters.view == OutputFormat::paralign_xml)))
+  if (!((parameters.view == OutputFormat::plain) || (parameters.view == OutputFormat::blast_xml) || (parameters.view == OutputFormat::xml) || (parameters.view == OutputFormat::tabular) || (parameters.view == OutputFormat::tabular_with_comments) || (parameters.view == OutputFormat::paralign_xml)))
   {
     fatal("Illegal view type.");
   }

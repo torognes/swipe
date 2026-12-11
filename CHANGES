@@ -1,5 +1,8 @@
 2026-12-11  Frédéric Mahé  <frederic.mahe@cirad.fr>
         * Version 2.3.0 (in development)
+        * BLAST XML output (-m 5, GitHub #2): the NCBI_BlastOutput.dtd
+          format of BLAST+ -outfmt 5, read by Biopython and other BLAST
+          XML parsers; the aligned hits (-b) of each query, one Hsp per Hit
         * Fix: in the ParAlign XML output (-m 99), <totalCount> (the number
           of hits found) added up the hits of all the previous queries: it
           is now the number of hits of the query (KI-47)

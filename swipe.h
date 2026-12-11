@@ -69,6 +69,7 @@ enum struct SymbolType : long
 enum struct OutputFormat : long
 {
   plain = 0,                  // BLAST-like plain text
+  blast_xml = 5,              // BLAST XML (BLAST+ -outfmt 5, GitHub #2)
   xml = 7,                    // simple XML
   tabular = 8,                // tabular (BLAST -m 8)
   tabular_with_comments = 9,  // tabular with comment lines (BLAST -m 9)
@@ -576,7 +577,7 @@ auto hits_getcount(QueryResults const & results) -> long;
 auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
                 QueryResults & results, db_thread_s & t, long i) -> void;
 auto hits_show_begin(OutputFormat view) -> void;
-auto hits_show_end(OutputFormat view) -> void;
+auto hits_show_end(Parameters const & parameters, long queries) -> void;
 auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
                QueryResults const & results, SearchRun const & run) -> void;
 // a hit of the list: its database sequence, score, strands and frames

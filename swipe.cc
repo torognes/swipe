@@ -260,7 +260,7 @@ auto main(int argc, char**argv) -> int
     }
     
     {
-      hits_show_end(parameters.view);
+      hits_show_end(parameters, queryno);
     }
     
     query_exit();
