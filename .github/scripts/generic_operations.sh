@@ -17,7 +17,8 @@ SOURCES="$(cd "$(dirname "${0}")/../.." && pwd)"
 WORK=$(mktemp -d)
 trap 'rm -rf "${WORK}"' EXIT
 
-FLAGS=(-std=c++11 -O2 -Wall -Wextra -Wpedantic -Werror -I "${SOURCES}")
+# -iquote, not -I: see the Makefile (VERSION is <version> on macOS)
+FLAGS=(-std=c++11 -O2 -Wall -Wextra -Wpedantic -Werror -iquote "${SOURCES}")
 "${CXX}" "${FLAGS[@]}" -o "${WORK}/native" "${SOURCES}/.github/scripts/generic_operations.cc"
 "${CXX}" "${FLAGS[@]}" -DSWIPE_ARCH_GENERIC -o "${WORK}/generic" "${SOURCES}/.github/scripts/generic_operations.cc"
 "${WORK}/native" > "${WORK}/native.txt"
