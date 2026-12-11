@@ -42,13 +42,14 @@ namespace {
 
 // the state shared by the search threads of a query, local to
 // run_threads(): the distribution of the database sequences (the plan
-// of prepare_search()), the results where the hits are entered, and
-// the mutexes
+// of prepare_search()), the results where the hits are entered, the
+// run where the 7-bit searches are counted, and the mutexes
 struct SearchWork : SearchPlan
 {
-  SearchWork(SearchPlan plan, QueryResults & query_results) :
-    SearchPlan(std::move(plan)), results(query_results) {}
+  SearchWork(SearchPlan plan, QueryResults & query_results, SearchRun & search_run) :
+    SearchPlan(std::move(plan)), results(query_results), run(search_run) {}
   QueryResults & results;
+  SearchRun & run;
   std::mutex mutex;
   std::mutex count_mutex;  // for run.compute7 (swipe.cc)
 };
@@ -270,7 +271,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
       {
 	{
 	  std::lock_guard<std::mutex> const lock(work.count_mutex);
-	  run.compute7 += static_cast<long>(data.in_count);
+	  work.run.compute7 += static_cast<long>(data.in_count);
 	}
 	    
 	// fprintf(out, "Searching seqnos %ld to %ld\n", data.in_list[0], data.in_list[data.in_count-1]);
@@ -602,9 +603,9 @@ auto prepare_search(Parameters const & parameters) -> SearchPlan
 }
 
 auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices,
-                 SearchPlan plan, QueryResults & results) -> void
+                 SearchPlan plan, QueryResults & results, SearchRun & run) -> void
 {
-  SearchWork work(std::move(plan), results);
+  SearchWork work(std::move(plan), results, run);
   std::vector<std::thread> workers;
   workers.reserve(static_cast<std::size_t>(parameters.threads));
   for (long t = 0; t < parameters.threads; t++)

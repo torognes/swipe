@@ -299,15 +299,14 @@ struct time_info
 };
 
 // the state of the run (swipe.cc): the query being searched, the
-// counts of the -m 99 output, and the timing of the search
+// counts of the -m 99 output, and the timing of the search (one per
+// query, local to work())
 struct SearchRun
 {
   long queryno = 0;  // the number of the query, from 0
   long compute7 = 0;  // sequences searched by the 7-bit stage
   struct time_info ti;
 };
-
-extern SearchRun run;
 
 // print the message to stderr and exit with status 1; [[noreturn]]
 // belongs on the declarations: callers know that fatal() never returns
@@ -579,7 +578,7 @@ auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
 auto hits_show_begin(OutputFormat view) -> void;
 auto hits_show_end(OutputFormat view) -> void;
 auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
-               QueryResults const & results) -> void;
+               QueryResults const & results, SearchRun const & run) -> void;
 // a hit of the list: its database sequence, score, strands and frames
 struct Hit
 {

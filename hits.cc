@@ -1382,6 +1382,7 @@ enum struct TabularComments : bool { without, with };
 auto hits_show_xml_paralign(Parameters const & parameters,
 			    ScoreMatrix63 const & scores,
 			    QueryResults const & results,
+			    SearchRun const & run,
 			    ShownHits const & shown,
 			    db_thread_s const & t) -> void
 {
@@ -2378,7 +2379,7 @@ auto hits_keep_best(Parameters const & parameters, QueryResults & results) -> vo
 }
 
 auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
-               QueryResults const & results) -> void
+               QueryResults const & results, SearchRun const & run) -> void
 {
   auto const & hit_list = results.hits;
   OutputFormat const view = parameters.view;
@@ -2407,7 +2408,7 @@ auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
   }
   else if (view==OutputFormat::paralign_xml)
   {
-    hits_show_xml_paralign(parameters, scores, results, shown, *t);
+    hits_show_xml_paralign(parameters, scores, results, run, shown, *t);
   }
 }
 

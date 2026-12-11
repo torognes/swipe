@@ -44,8 +44,6 @@ extern char const * const swipe_name_and_version = "SWIPE " SWIPE_VERSION;
 
 /* Other variables */
 
-SearchRun run;
-
 FILE * out = stdout;  // default output: stdout (--out FILE)
 
 [[noreturn]] auto fatal(char const * message) noexcept -> void
@@ -173,12 +171,16 @@ auto clock_stop(Parameters const & parameters, time_info & timing) -> void
 
 
 
-auto work(Parameters const & parameters, ScoreMatrices const & matrices) -> void
+auto work(Parameters const & parameters, ScoreMatrices const & matrices,
+          long const queryno) -> void
 {
   args_show(parameters);
   auto const results = hits_init(parameters);
 
-  run.compute7 = 0;
+  // value-initialized (as the former global): time_info has no
+  // default member initializers
+  auto run = SearchRun();
+  run.queryno = queryno;
 
   // totalhits (-m 99 <totalCount>) starts from zero in the new hit
   // list of each query (hits_init(), KI-47)
@@ -193,7 +195,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices) -> void
 
   clock_start(run.ti);
   
-  run_threads(parameters, matrices, std::move(search_plan), *results);
+  run_threads(parameters, matrices, std::move(search_plan), *results, run);
  
   if (parameters.view == OutputFormat::plain)
   {
@@ -212,7 +214,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices) -> void
   //  if (view == 0)
   //    clock_stop(&ti);
 
-  hits_show(parameters, matrices.score_63, *results);
+  hits_show(parameters, matrices.score_63, *results, run);
 }
 
 }  // anonymous namespace
@@ -240,7 +242,7 @@ auto main(int argc, char**argv) -> int
   {
     auto const matrices = score_matrix_init(parameters);
 
-    run.queryno = 0;
+    long queryno = 0;  // the number of the query, from 0
     
     query_init(parameters.queryname, parameters.symtype, parameters.querystrands,
                parameters.query_gencode);
@@ -252,9 +254,9 @@ auto main(int argc, char**argv) -> int
     while (query_read() != 0)
     {
       
-      work(parameters, matrices);
+      work(parameters, matrices, queryno);
       
-      run.queryno++;
+      queryno++;
     }
     
     {
