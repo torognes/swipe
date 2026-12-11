@@ -1571,7 +1571,7 @@ auto blastdb::check_inclusion(HeaderReader & t, long seqno) -> bool
   return true;
 }
 
-auto blastdb::show_fasta(Reader & t, long seqno, StrandFrame const where, long split) -> void
+auto blastdb::show_fasta(Reader & t, long seqno, StrandFrame const where, DumpMode const mode) -> void
 {
   long const strand = where.strand;
   long const frame = where.frame;
@@ -1597,7 +1597,7 @@ auto blastdb::show_fasta(Reader & t, long seqno, StrandFrame const where, long s
 
     for(long i=0; i<deflines; i++)
     {
-      if (split != 0)
+      if (mode == DumpMode::split)
       {
 	fprint(out, '>');
 	fprint(out, as_c_string(deflinetable[static_cast<std::size_t>(i)]));

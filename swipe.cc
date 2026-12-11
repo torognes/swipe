@@ -232,13 +232,13 @@ auto main(int argc, char**argv) -> int
   auto const database = blastdb::open(parameters);
   
 
-  if(parameters.dump != 0)
+  if(parameters.dump != DumpMode::none)
   {
     auto t = blastdb::make_reader(*database);
     long const seqcount = blastdb::summary(*database).seqcount;
     for (long i = 0; i < seqcount; i++)
     {
-      blastdb::show_fasta(t, i, {0, 0}, parameters.dump - 1);
+      blastdb::show_fasta(t, i, {0, 0}, parameters.dump);
     }
   }
   else

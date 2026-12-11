@@ -375,6 +375,9 @@ auto args_init(int argc, char * const * argv) -> Parameters
   // zero is a valid value (KI-6)
   auto gapopen_given = false;
   auto gapextend_given = false;
+
+  // the dump mode (-N), checked with the other options below
+  long dump_mode = 0;
   
   while (true)
     {
@@ -498,7 +501,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	  
 	case 'N':
 	  /* dump */
-	  parameters.dump = parse_long(optarg, "Illegal dump mode.");
+	  dump_mode = parse_long(optarg, "Illegal dump mode.");
 	  break;
 	  
 	case 'o':
@@ -707,10 +710,11 @@ auto args_init(int argc, char * const * argv) -> Parameters
     fatal("Illegal database genetic code specified.");
   }
 
-  if ((parameters.dump < 0) || (parameters.dump > 2))
+  if ((dump_mode < 0) || (dump_mode > 2))
   {
     fatal("Illegal dump mode.");
   }
+  parameters.dump = static_cast<DumpMode>(dump_mode);
 
   /* ranges of the result limits (KI-7, KI-9) */
   if (parameters.maxmatches < 0)

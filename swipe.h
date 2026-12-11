@@ -127,7 +127,11 @@ constexpr QueryStrands default_querystrands = QueryStrands::both;
 constexpr long default_query_gencode = 1;
 constexpr long default_db_gencode = 1;
 constexpr long default_subalignments = 1;
-constexpr long default_dump = 0;
+// the database dump (-N): none, or each sequence with its deflines on
+// one header line (joined) or with one record per defline (split)
+enum struct DumpMode : unsigned char { none = 0, joined = 1, split = 2 };
+
+constexpr DumpMode default_dump = DumpMode::none;
 constexpr std::int64_t default_effdbsize = 0;
 
 // the command-line options, final once args_init() has parsed and
@@ -162,7 +166,7 @@ struct Parameters
   long query_gencode = default_query_gencode;
   long db_gencode = default_db_gencode;
   long subalignments = default_subalignments;
-  long dump = default_dump;
+  DumpMode dump = default_dump;
   std::int64_t effdbsize = default_effdbsize;
 };
 
@@ -540,7 +544,7 @@ auto showheader(HeaderReader & t, View<char> header,
                 HeaderLayout const & layout) -> void;
 
 auto show_fasta(Reader & t, long seqno,
-                StrandFrame where, long split) -> void;
+                StrandFrame where, DumpMode mode) -> void;
 
 auto check_inclusion(HeaderReader & t, long seqno) -> bool;
 
