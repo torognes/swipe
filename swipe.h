@@ -229,8 +229,8 @@ constexpr std::size_t translation_table_size = nucleotide_codes * nucleotide_cod
 
 // the codon translation table of a genetic code (16 x 16 x 16 codes of
 // nucleotides), in query.cc: the one of the query (-Q) is held by the
-// query (query_init()), the one of the database (-D) by the database
-// (blastdb::open())
+// query reader (query_init()), the one of the database (-D) by the
+// database (blastdb::open())
 auto translation_table(long tableno) -> std::array<char, translation_table_size>;
 
 extern FILE * out;
