@@ -506,10 +506,10 @@ auto summary(Database const & database) -> DatabaseSummary const &;
 
 auto make_reader(Database const & database) -> ReaderPtr;
 
-auto parse_header(Reader const & t, View<char> header,
+auto parse_header(Reader & t, View<char> header,
                   long show_gis) -> std::vector<std::string>;
 
-auto showheader(Reader const & t, View<char> header,
+auto showheader(Reader & t, View<char> header,
                 HeaderLayout const & layout) -> void;
 
 auto show_fasta(Reader & t, long seqno,
@@ -517,8 +517,8 @@ auto show_fasta(Reader & t, long seqno,
 
 auto check_inclusion(Reader & t, long seqno) -> long;
 
-auto mapsequences(Reader const & t, long firstseqno, long lastseqno) -> void;
-auto mapheaders(Reader const & t, long firstseqno, long lastseqno) -> void;
+auto mapsequences(Reader & t, long firstseqno, long lastseqno) -> void;
+auto mapheaders(Reader & t, long firstseqno, long lastseqno) -> void;
 
 }  // namespace blastdb
 

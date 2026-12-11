@@ -367,10 +367,9 @@ struct blastdb::Reader
 
   Database const & database;  // the database read by the thread
   // the windows over the sequence and header files: a cache, remapped
-  // by blastdb::mapsequences() and blastdb::mapheaders() (mutable: they
-  // take a const db thread)
-  mutable db_map_s map_seq;
-  mutable db_map_s map_hdr;
+  // by blastdb::mapsequences() and blastdb::mapheaders()
+  db_map_s map_seq;
+  db_map_s map_hdr;
   Parser parser;
   // per channel (c) of blastdb::getsequence(): the decompressed
   // nucleotide sequence, and its reverse complement or translation
@@ -1227,14 +1226,14 @@ auto map_region(Database const & database, db_map_s & m, MappedFile const file,
 
 }  // anonymous namespace
 
-auto blastdb::mapsequences(Reader const & t, long firstseqno, long lastseqno) -> void
+auto blastdb::mapsequences(Reader & t, long firstseqno, long lastseqno) -> void
 {
   //  printf("db_mapsequence called with seqnos %ld-%ld.\n", firstseqno, lastseqno);
 
   map_region(t.database, t.map_seq, MappedFile::sequences, firstseqno, lastseqno);
 }
 
-auto blastdb::mapheaders(Reader const & t, long firstseqno, long lastseqno) -> void
+auto blastdb::mapheaders(Reader & t, long firstseqno, long lastseqno) -> void
 {
   map_region(t.database, t.map_hdr, MappedFile::headers, firstseqno, lastseqno);
 }
@@ -1455,14 +1454,14 @@ auto blastdb::getheader(Reader const & t, long seqno) -> View<char>
 		    static_cast<std::size_t>(offset2 - offset1)};
 }
 
-auto blastdb::parse_header(Reader const & t, View<char> const header,
+auto blastdb::parse_header(Reader & t, View<char> const header,
 		     long const show_gis) -> std::vector<std::string>
 {
   return parse_getdeflines(*t.parser, header,
 			   t.database.memb_bit, t.database.taxids, show_gis);
 }
 
-auto blastdb::showheader(Reader const & t, View<char> const header,
+auto blastdb::showheader(Reader & t, View<char> const header,
 		   HeaderLayout const & layout) -> void
 {
   ::parse_header(*t.parser, header,

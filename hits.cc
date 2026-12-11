@@ -1408,7 +1408,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 			    SearchRun const & run,
 			    DatabaseSummary const & summary,
 			    ShownHits const & shown,
-			    blastdb::Reader const & t) -> void
+			    blastdb::Reader & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
@@ -1942,7 +1942,7 @@ auto hits_show_xml(Parameters const & parameters,
 		   ScoreMatrix63 const & scores,
 		   QueryResults const & results,
 		   ShownHits const & shown,
-		   blastdb::Reader const & t) -> void
+		   blastdb::Reader & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & query = results.query;
@@ -2230,7 +2230,7 @@ auto hits_show_xml_blast(Parameters const & parameters,
                          QueryResults const & results,
                          SearchRun const & run,
                          ShownHits const & shown,
-                         blastdb::Reader const & t) -> void
+                         blastdb::Reader & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
@@ -2385,7 +2385,7 @@ auto hits_show_tsv(Parameters const & parameters,
 		   QueryResults const & results,
 		   ShownHits const & shown,
 		   TabularComments const comments,
-		   blastdb::Reader const & t) -> void
+		   blastdb::Reader & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
@@ -2460,7 +2460,7 @@ auto hits_show_plain(Parameters const & parameters,
 		     ScoreMatrix63 const & scores,
 		     QueryResults const & results,
 		     ShownHits const & shown,
-		     blastdb::Reader const & t) -> void
+		     blastdb::Reader & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
