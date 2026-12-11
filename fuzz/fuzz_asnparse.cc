@@ -47,7 +47,7 @@
 #include <cstddef>  // std::size_t, std::max_align_t
 #include <cstdint>  // std::uint8_t
 #include <cstdio>  // std::fopen, std::fputc
-#include <cstdlib>  // std::malloc, std::free
+#include <cstdlib>  // std::abort, std::malloc, std::free
 #include <new>  // std::bad_alloc
 #include <string>
 
@@ -110,18 +110,37 @@ auto free_listed_blocks() -> void
   }
 }
 
-// every taxid passes (swipe without -x), or one in two (with -x)
-auto accept_all(long /* taxid */) -> long
-{
-  return 1;
-}
-
-auto accept_odd(long const taxid) -> long
-{
-  return taxid % 2;
-}
-
 }  // namespace
+
+// TaxidFilter is defined in database.cc, not linked here: its members
+// are defined by the harness. Every taxid passes (swipe without -x),
+// or one in two (with -x: read() makes the filter active)
+auto TaxidFilter::check(long const taxid) const -> bool
+{
+  return (not is_active()) or ((taxid % 2) != 0);
+}
+
+auto TaxidFilter::is_active() const -> bool
+{
+  return not bitmap_.empty();
+}
+
+auto TaxidFilter::read(char const * /* filename */) -> void
+{
+  bitmap_.resize(1);
+}
+
+// the allocation of the TaxidFilter bitmap (a Buffer: swipe.cc,
+// not linked here), released with std::free()
+auto xmalloc(std::size_t const size) -> void *
+{
+  void * const block = std::malloc(size);
+  if (block == nullptr)
+  {
+    std::abort();
+  }
+  return block;
+}
 
 auto operator new(std::size_t const size) -> void *
 {
@@ -228,6 +247,10 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const * data,
   identifier.text = DeflineText::identifier;
   identifier.escaping = Escaping::xml;
   identifier.show_gis = GiNumbers::shown;
+
+  TaxidFilter const accept_all;
+  TaxidFilter accept_odd;
+  accept_odd.read(nullptr);
 
   listing = true;
   {
