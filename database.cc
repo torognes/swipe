@@ -361,9 +361,9 @@ struct db_map_s
 
 }  // anonymous namespace
 
-struct db_thread_s
+struct blastdb::Reader
 {
-  explicit db_thread_s(Database const & owner) : database(owner) {}
+  explicit Reader(Database const & owner) : database(owner) {}
 
   Database const & database;  // the database read by the thread
   // the windows over the sequence and header files: a cache, remapped
@@ -377,7 +377,6 @@ struct db_thread_s
   std::array<Buffer<char>, max_channels> ntbuffer;
   std::array<Buffer<char>, max_channels> xxbuffer;
 };
-using db_thread_t = db_thread_s;
 
 namespace {
 
@@ -399,14 +398,14 @@ auto db_print_seq_map(View<char> const sequence, char const * map) -> void
 
 }  // anonymous namespace
 
-auto blastdb::thread_create(Database const & database) -> DbThread
+auto blastdb::make_reader(Database const & database) -> ReaderPtr
 {
-  DbThread thread(new db_thread_s(database));
+  ReaderPtr thread(new Reader(database));
   thread->parser = parser_create(database.show_taxid);
   return thread;
 }
 
-auto DbThreadDelete::operator()(db_thread_s * const thread) const noexcept -> void
+auto blastdb::ReaderDelete::operator()(Reader * const thread) const noexcept -> void
 {
   delete thread;  // and its parser
 }
@@ -1228,14 +1227,14 @@ auto map_region(Database const & database, db_map_s & m, MappedFile const file,
 
 }  // anonymous namespace
 
-auto blastdb::mapsequences(db_thread_s const & t, long firstseqno, long lastseqno) -> void
+auto blastdb::mapsequences(Reader const & t, long firstseqno, long lastseqno) -> void
 {
   //  printf("db_mapsequence called with seqnos %ld-%ld.\n", firstseqno, lastseqno);
 
   map_region(t.database, t.map_seq, MappedFile::sequences, firstseqno, lastseqno);
 }
 
-auto blastdb::mapheaders(db_thread_s const & t, long firstseqno, long lastseqno) -> void
+auto blastdb::mapheaders(Reader const & t, long firstseqno, long lastseqno) -> void
 {
   map_region(t.database, t.map_hdr, MappedFile::headers, firstseqno, lastseqno);
 }
@@ -1253,7 +1252,7 @@ auto packed_nt_length(char const * const address, long const aoff) -> long
 
 }  // anonymous namespace
 
-auto blastdb::getsequence_ntlength(db_thread_s const & t, long const seqno) -> long
+auto blastdb::getsequence_ntlength(Reader const & t, long const seqno) -> long
 {
   long s = 0;
   auto const & v = t.database.volumes.find(seqno, s);
@@ -1264,7 +1263,7 @@ auto blastdb::getsequence_ntlength(db_thread_s const & t, long const seqno) -> l
   return packed_nt_length(address, offset3 - offset1);
 }
 
-auto blastdb::getsequence(db_thread_s & t, long seqno, StrandFrame const where,
+auto blastdb::getsequence(Reader & t, long seqno, StrandFrame const where,
 		    std::size_t c) -> View<char>
 {
   long const strand = where.strand;
@@ -1444,7 +1443,7 @@ auto blastdb::getsequence(db_thread_s & t, long seqno, StrandFrame const where,
   }
 }
 
-auto blastdb::getheader(db_thread_s const & t, long seqno) -> View<char>
+auto blastdb::getheader(Reader const & t, long seqno) -> View<char>
 {
   long s = 0;
   auto const * const v = & t.database.volumes.find(seqno, s);
@@ -1456,14 +1455,14 @@ auto blastdb::getheader(db_thread_s const & t, long seqno) -> View<char>
 		    static_cast<std::size_t>(offset2 - offset1)};
 }
 
-auto blastdb::parse_header(db_thread_s const & t, View<char> const header,
+auto blastdb::parse_header(Reader const & t, View<char> const header,
 		     long const show_gis) -> std::vector<std::string>
 {
   return parse_getdeflines(*t.parser, header,
 			   t.database.memb_bit, t.database.taxids, show_gis);
 }
 
-auto blastdb::showheader(db_thread_s const & t, View<char> const header,
+auto blastdb::showheader(Reader const & t, View<char> const header,
 		   HeaderLayout const & layout) -> void
 {
   ::parse_header(*t.parser, header,
@@ -1472,7 +1471,7 @@ auto blastdb::showheader(db_thread_s const & t, View<char> const header,
 
 namespace {
 
-auto db_print_seq(db_thread_s & t, long seqno, StrandFrame const where) -> void
+auto db_print_seq(blastdb::Reader & t, long seqno, StrandFrame const where) -> void
 {
   long const strand = where.strand;
   long frame = where.frame;
@@ -1500,14 +1499,14 @@ auto db_print_seq(db_thread_s & t, long seqno, StrandFrame const where) -> void
   }
 }
 
-auto db_check_taxid_seqno(db_thread_s & t, long seqno) -> long
+auto db_check_taxid_seqno(blastdb::Reader & t, long seqno) -> long
 {
   return parse_getdeflinecount(*t.parser, blastdb::getheader(t, seqno), t.database.memb_bit, t.database.taxids);
 }
 
 }  // anonymous namespace
 
-auto blastdb::check_inclusion(db_thread_s & t, long seqno) -> long
+auto blastdb::check_inclusion(Reader & t, long seqno) -> long
 {
   if ((t.database.memb_bit != 0) && (db_check_msk(t.database, seqno) == 0))
   {
@@ -1522,7 +1521,7 @@ auto blastdb::check_inclusion(db_thread_s & t, long seqno) -> long
   return 1;
 }
 
-auto blastdb::show_fasta(db_thread_s & t, long seqno, StrandFrame const where, long split) -> void
+auto blastdb::show_fasta(Reader & t, long seqno, StrandFrame const where, long split) -> void
 {
   long const strand = where.strand;
   long const frame = where.frame;

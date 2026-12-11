@@ -65,7 +65,7 @@ constexpr std::size_t search_block_residues = 4;
 auto search_init(Parameters const & parameters, SearchWork const & work,
                  search_data & data) -> void
 {
-  data.dbt = blastdb::thread_create(work.database);
+  data.dbt = blastdb::make_reader(work.database);
   // the 7-bit and the 16-bit kernels share the profile buffer and the
   // query tables: 4 database residues x 16 bytes of lanes per row (32
   // bytes with AVX2)

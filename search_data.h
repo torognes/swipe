@@ -57,8 +57,8 @@ inline auto buffer_as(Buffer<BYTE> & buffer) -> Element *
 
 struct search_data
 {
-  DbThread dbt;
-  std::array<DbThread, channels_16_avx2> dbta;  // one per channel of search16s
+  blastdb::ReaderPtr dbt;
+  std::array<blastdb::ReaderPtr, channels_16_avx2> dbta;  // one per channel of search16s
 
   Buffer<BYTE> dprofile;  // profile_bytes
   Buffer<BYTE> hearray;

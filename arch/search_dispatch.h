@@ -35,7 +35,7 @@
 #ifndef SWIPE_ARCH_SEARCH_DISPATCH_H
 #define SWIPE_ARCH_SEARCH_DISPATCH_H
 
-#include "swipe.h"  // BYTE, WORD, ScoreMatrices, db_thread_s, DbThread
+#include "swipe.h"  // BYTE, WORD, ScoreMatrices, blastdb::Reader, blastdb::ReaderPtr
 #include <cstddef>  // std::size_t
 
 
@@ -55,7 +55,7 @@ auto search7_dispatch(BYTE * * q_start,
                       ScoreMatrices const & matrices,
                       BYTE * dprofile,
                       BYTE * hearray,
-                      db_thread_s & dbt,
+                      blastdb::Reader & dbt,
                       long sequences,
                       long const * seqnos,
                       long * scores,
@@ -69,7 +69,7 @@ auto search16_dispatch(WORD * * q_start,
                        ScoreMatrices const & matrices,
                        WORD * dprofile,
                        WORD * hearray,
-                       db_thread_s & dbt,
+                       blastdb::Reader & dbt,
                        long sequences,
                        long const * seqnos,
                        long * scores,
@@ -85,7 +85,7 @@ auto search16s_dispatch(WORD * * q_start,
                         ScoreMatrices const & matrices,
                         WORD * dprofile,
                         WORD * hearray,
-                        DbThread const * dbta,
+                        blastdb::ReaderPtr const * dbta,
                         long sequences,
                         long const * seqnos,
                         long * scores,

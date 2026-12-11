@@ -67,10 +67,10 @@ struct AlignWork
 auto align_init(Parameters const & parameters, AlignWork const & work,
                 search_data & data) -> void
 {
-  data.dbt = blastdb::thread_create(work.database);
+  data.dbt = blastdb::make_reader(work.database);
 
   std::generate(std::begin(data.dbta), std::end(data.dbta),
-                [&work]() -> DbThread { return blastdb::thread_create(work.database); });
+                [&work]() -> blastdb::ReaderPtr { return blastdb::make_reader(work.database); });
 
   data.dprofile.resize(profile_bytes);
   // a symbol's row in the score profile of search16s(): 1 database

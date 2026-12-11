@@ -284,8 +284,6 @@ struct Query
 //extern char * qseq;
 //extern long qlen;
 
-struct db_thread_s;
-
 // a date of the outputs ("%a, %e %b %Y %T UTC"): at most 29 characters,
 // "Wed, 30 Sep 2026 07:10:01 UTC", and the terminating NUL
 constexpr std::size_t date_string_size = 30;
@@ -326,16 +324,20 @@ struct SearchRun
 [[noreturn]] auto fatal(char const * message) noexcept -> void;
 [[noreturn]] auto fatal(std::string const & message) noexcept -> void;
 
-// the state of a thread reading the database (database.cc: its maps of
-// the files, header parser and sequence buffers), owned by a DbThread
-struct db_thread_s;
+namespace blastdb {
 
-struct DbThreadDelete
+// the state of a thread reading the database (database.cc: its maps of
+// the files, header parser and sequence buffers), owned by a ReaderPtr
+struct Reader;
+
+struct ReaderDelete
 {
-  auto operator()(db_thread_s * thread) const noexcept -> void;
+  auto operator()(Reader * thread) const noexcept -> void;
 };
 
-using DbThread = std::unique_ptr<db_thread_s, DbThreadDelete>;
+using ReaderPtr = std::unique_ptr<Reader, ReaderDelete>;
+
+}  // namespace blastdb
 
 auto fullsw(char const * dseq,
 	    char const * dend,
@@ -502,21 +504,21 @@ namespace blastdb {
 auto open(Parameters const & parameters) -> DatabasePtr;
 auto summary(Database const & database) -> DatabaseSummary const &;
 
-auto thread_create(Database const & database) -> DbThread;
+auto make_reader(Database const & database) -> ReaderPtr;
 
-auto parse_header(db_thread_s const & t, View<char> header,
+auto parse_header(Reader const & t, View<char> header,
                   long show_gis) -> std::vector<std::string>;
 
-auto showheader(db_thread_s const & t, View<char> header,
+auto showheader(Reader const & t, View<char> header,
                 HeaderLayout const & layout) -> void;
 
-auto show_fasta(db_thread_s & t, long seqno,
+auto show_fasta(Reader & t, long seqno,
                 StrandFrame where, long split) -> void;
 
-auto check_inclusion(db_thread_s & t, long seqno) -> long;
+auto check_inclusion(Reader & t, long seqno) -> long;
 
-auto mapsequences(db_thread_s const & t, long firstseqno, long lastseqno) -> void;
-auto mapheaders(db_thread_s const & t, long firstseqno, long lastseqno) -> void;
+auto mapsequences(Reader const & t, long firstseqno, long lastseqno) -> void;
+auto mapheaders(Reader const & t, long firstseqno, long lastseqno) -> void;
 
 }  // namespace blastdb
 
@@ -579,13 +581,13 @@ namespace blastdb {
 
 // the residues of a sequence (GitHub #27: without the separator that
 // follows it)
-auto getsequence(db_thread_s & t, long seqno, StrandFrame where,
+auto getsequence(Reader & t, long seqno, StrandFrame where,
                  std::size_t c) -> View<char>;
 // the length in nucleotides of a sequence of a nucleotide database
 // (blastn, tblastn, tblastx), mapped by blastdb::mapsequences()
-auto getsequence_ntlength(db_thread_s const & t, long seqno) -> long;
+auto getsequence_ntlength(Reader const & t, long seqno) -> long;
 // the header of a sequence, as stored: binary ASN.1 (a Blast-def-line-set)
-auto getheader(db_thread_s const & t, long seqno) -> View<char>;
+auto getheader(Reader const & t, long seqno) -> View<char>;
 
 }  // namespace blastdb
 
@@ -618,7 +620,7 @@ auto hits_sort(QueryResults const & results) -> Buffer<long>;
 auto hits_keep_best(Parameters const & parameters, QueryResults & results) -> void;
 auto hits_getcount(QueryResults const & results) -> long;
 auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
-                QueryResults & results, db_thread_s & t, long i) -> void;
+                QueryResults & results, blastdb::Reader & t, long i) -> void;
 auto hits_show_begin(OutputFormat view) -> void;
 auto hits_show_end(Parameters const & parameters, long queries) -> void;
 auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,

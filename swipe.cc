@@ -234,7 +234,7 @@ auto main(int argc, char**argv) -> int
 
   if(parameters.dump != 0)
   {
-    auto const t = blastdb::thread_create(*database);
+    auto const t = blastdb::make_reader(*database);
     long const seqcount = blastdb::summary(*database).seqcount;
     for (long i = 0; i < seqcount; i++)
     {

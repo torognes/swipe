@@ -663,7 +663,7 @@ auto hits_init(Parameters const & parameters, DatabaseSummary const & summary,
 }
 
 auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
-                QueryResults & results, db_thread_s & t, long i) -> void
+                QueryResults & results, blastdb::Reader & t, long i) -> void
 {
   auto & hit_list = results.hits;
   auto const & query = results.query;
@@ -1408,7 +1408,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 			    SearchRun const & run,
 			    DatabaseSummary const & summary,
 			    ShownHits const & shown,
-			    db_thread_s const & t) -> void
+			    blastdb::Reader const & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
@@ -1942,7 +1942,7 @@ auto hits_show_xml(Parameters const & parameters,
 		   ScoreMatrix63 const & scores,
 		   QueryResults const & results,
 		   ShownHits const & shown,
-		   db_thread_s const & t) -> void
+		   blastdb::Reader const & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & query = results.query;
@@ -2230,7 +2230,7 @@ auto hits_show_xml_blast(Parameters const & parameters,
                          QueryResults const & results,
                          SearchRun const & run,
                          ShownHits const & shown,
-                         db_thread_s const & t) -> void
+                         blastdb::Reader const & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
@@ -2385,7 +2385,7 @@ auto hits_show_tsv(Parameters const & parameters,
 		   QueryResults const & results,
 		   ShownHits const & shown,
 		   TabularComments const comments,
-		   db_thread_s const & t) -> void
+		   blastdb::Reader const & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
@@ -2460,7 +2460,7 @@ auto hits_show_plain(Parameters const & parameters,
 		     ScoreMatrix63 const & scores,
 		     QueryResults const & results,
 		     ShownHits const & shown,
-		     db_thread_s const & t) -> void
+		     blastdb::Reader const & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
@@ -2785,7 +2785,7 @@ auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
   ShownHits const shown {std::min(count, hit_list.descriptions),
                          std::min(count, hit_list.alignments)};
 
-  auto const t = blastdb::thread_create(database);
+  auto const t = blastdb::make_reader(database);
 
   if(view == OutputFormat::plain)
   {
