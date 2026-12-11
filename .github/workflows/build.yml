@@ -88,6 +88,116 @@ jobs:
             bash ./run_all_tests.sh "${GITHUB_WORKSPACE}/swipe"
 
 
+  linux-aarch64:
+    # native arm64 runners: the NEON kernels (ARCH=aarch64), and the
+    # generic files on the same machine; debug: the sanitizers, which
+    # need a 48-bit address space (not available on a Raspberry Pi
+    # kernel with 39-bit virtual addresses)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        build:
+          - { name: gcc-release,   cxx: g++,     recipe: RELEASE=1 WERROR=1 }
+          - { name: gcc-debug,     cxx: g++,     recipe: DEBUG=1 }
+          - { name: clang-release, cxx: clang++, recipe: RELEASE=1 WERROR=1 }
+          - { name: gcc-generic,   cxx: g++,     recipe: RELEASE=1 WERROR=1 ARCH=generic }
+
+    name: linux-aarch64 (${{ matrix.build.name }})
+
+    steps:
+    - name: Checkout
+      timeout-minutes: 5
+      uses: actions/checkout@v6
+
+    - name: Build (${{ matrix.build.name }})
+      timeout-minutes: 10
+      run: |
+        ${{ matrix.build.cxx }} --version
+        make clean
+        make -j "$(nproc)" CXX=${{ matrix.build.cxx }} ${{ matrix.build.recipe }}
+        ./swipe -h 2>&1 | head -n 1
+
+    - name: NEON instructions in the kernels
+      # saturated adds (sqadd), byte maxima (umax) and table lookups
+      # (tbl, the score profile of search7_neon); none with ARCH=generic
+      if: ${{ matrix.build.name != 'gcc-generic' }}
+      timeout-minutes: 5
+      run: |
+        objdump -d swipe > swipe.asm
+        for insn in sqadd umax tbl ; do
+          n=$(grep -cE "[[:space:]]${insn}[[:space:]]+v[0-9]+\.16b" swipe.asm || true)
+          echo "${insn}: ${n}"
+          test "${n}" -gt 0 || { echo "::error::no ${insn} on 16 bytes" >&2 ; exit 1 ; }
+        done
+        nm -C swipe | grep -q search7_neon
+
+    - name: NEON operations give the results of the portable operations
+      # generic_operations.sh compares the native operations (NEON here)
+      # to the portable ones, which the x86-64 jobs compare to SSE
+      if: ${{ matrix.build.name == 'gcc-release' }}
+      timeout-minutes: 5
+      run: |
+        bash .github/scripts/generic_operations.sh g++
+        bash .github/scripts/generic_operations.sh clang++
+
+    - name: Install NCBI BLAST+ (makeblastdb)
+      timeout-minutes: 10
+      run: |
+        sudo apt-get update
+        sudo apt-get -y install ncbi-blast+
+        makeblastdb -version
+
+    - name: Run tests
+      timeout-minutes: 30
+      run: |
+        bash .github/scripts/fetch_tests.sh "${BRANCH}"
+        cd swipe-tests || exit 1
+        # SIGPIPE ignored by the runner: see the macos-x86_64 job
+        perl -e 'print "SIGPIPE: ", ($SIG{PIPE} // "DEFAULT"), "\n"'
+        perl -e '$SIG{PIPE} = "DEFAULT"; exec @ARGV or die "exec: $!"' \
+            bash ./run_all_tests.sh "${GITHUB_WORKSPACE}/swipe"
+
+
+  linux-aarch64-legacy:
+    # the oldest supported compiler with an arm64 image: GCC 4.9
+    # (gcc:4.8.5 exists for amd64 only). Built in the container,
+    # tested on the host, as linux-gcc-legacy
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    name: linux-aarch64 (gcc-4.9)
+
+    steps:
+    - name: Checkout
+      timeout-minutes: 5
+      uses: actions/checkout@v6
+
+    - name: Build (GCC 4.9)
+      timeout-minutes: 15
+      run: |
+        docker run --rm -v "${PWD}":/src -w /src gcc:4.9 \
+            bash -c 'g++ --version && make clean && make -j "$(nproc)" RELEASE=1 WERROR=1'
+        ./swipe -h 2>&1 | head -n 1
+        nm -C swipe | grep -q search7_neon
+
+    - name: Install NCBI BLAST+ (makeblastdb)
+      timeout-minutes: 10
+      run: |
+        sudo apt-get update
+        sudo apt-get -y install ncbi-blast+
+        makeblastdb -version
+
+    - name: Run tests
+      timeout-minutes: 30
+      run: |
+        bash .github/scripts/fetch_tests.sh "${BRANCH}"
+        cd swipe-tests || exit 1
+        perl -e '$SIG{PIPE} = "DEFAULT"; exec @ARGV or die "exec: $!"' \
+            bash ./run_all_tests.sh "${GITHUB_WORKSPACE}/swipe"
+
+
   cross:
     # the other machines (ARCH=generic, portable vector operations;
     # riscv64: ARCH=riscv64, the RVV kernels, or the generic ones in
@@ -248,8 +358,8 @@ jobs:
 
 
   macos-x86_64:
-    # swipe needs x86-64 (SSE2/SSSE3 intrinsics and inline assembly):
-    # no macOS arm64 build until the ARM64 port (phase 10)
+    # the x86-64 kernels (SSE2, SSSE3, AVX2) on macOS; Apple silicon:
+    # see macos-arm64
     runs-on: macos-15-intel
     # the macOS Intel runners start processes slowly: the test-suite
     # (about 2,000 swipe and makeblastdb runs, 2 minutes on Linux)
@@ -286,5 +396,44 @@ jobs:
         # on stderr instead of being stopped silently (the default action).
         # perl restores the default action before running the tests.
         perl -e 'print "SIGPIPE: ", ($SIG{PIPE} // "DEFAULT"), "\n"'
+        time perl -e '$SIG{PIPE} = "DEFAULT"; exec @ARGV or die "exec: $!"' \
+            bash ./run_all_tests.sh "${GITHUB_WORKSPACE}/swipe"
+
+
+  macos-arm64:
+    # Apple silicon: the NEON kernels, built by Apple clang
+    runs-on: macos-15
+    timeout-minutes: 120
+
+    steps:
+    - name: Checkout
+      timeout-minutes: 5
+      uses: actions/checkout@v6
+
+    - name: Build
+      timeout-minutes: 10
+      run: |
+        c++ --version
+        make clean
+        make -j "$(sysctl -n hw.ncpu)" RELEASE=1 WERROR=1
+        ./swipe -h 2>&1 | head -n 1
+        nm swipe | grep -q search7_neon
+
+    - name: NEON operations give the results of the portable operations
+      timeout-minutes: 5
+      run: bash .github/scripts/generic_operations.sh c++
+
+    - name: Install NCBI BLAST+ (makeblastdb)
+      timeout-minutes: 15
+      run: |
+        brew install blast
+        makeblastdb -version
+
+    - name: Run tests
+      timeout-minutes: 90
+      run: |
+        bash .github/scripts/fetch_tests.sh "${BRANCH}"
+        cd swipe-tests || exit 1
+        # SIGPIPE ignored by the runner: see the macos-x86_64 job
         time perl -e '$SIG{PIPE} = "DEFAULT"; exec @ARGV or die "exec: $!"' \
             bash ./run_all_tests.sh "${GITHUB_WORKSPACE}/swipe"
