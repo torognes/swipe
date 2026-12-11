@@ -1328,7 +1328,6 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
   long const offset2 = v->offset_entry(v->offset_xsq, s + 1);
   long const length = offset2 - offset1;
   auto const entry = t.map_seq.bytes(offset1, offset2);
-  auto const * const address = entry.data();
 
   if ((t.database.symtype==SymbolType::blastn)||(t.database.symtype==SymbolType::tblastn)||(t.database.symtype==SymbolType::tblastx))
   {
@@ -1339,7 +1338,9 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
 
     long const amb_bytes = length - aoff;
 
-    long const nt_length = packed_nt_length(address, aoff);
+    // the packed nucleotides, then the ambiguity table
+    auto const packed = entry.first(static_cast<std::size_t>(aoff));
+    long const nt_length = packed_nt_length(packed.data(), aoff);
   
     auto & ntbuffer = t.ntbuffer[static_cast<std::size_t>(c)];
     auto & xxbuffer = t.xxbuffer[static_cast<std::size_t>(c)];
@@ -1353,13 +1354,13 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
 
     for(long j=0; j < nt_length/4; j++)
     {
-      auto const b = static_cast<unsigned char>(address[j]);
+      auto const b = static_cast<unsigned char>(packed[static_cast<std::size_t>(j)]);
       std::memcpy(std::next(nt, 4 * j), &decompress_nt[b], sizeof(unsigned int));
     }
     
     for(long i=4*(nt_length/4); i<nt_length; i++)
     {
-      auto const b = static_cast<unsigned char>(address[i/4]);
+      auto const b = static_cast<unsigned char>(packed[static_cast<std::size_t>(i/4)]);
       nt[i] = static_cast<char>(1 << ((b >> ((3-(i&3))<<1)) & 3));
     }
     nt[nt_length] = 0;
@@ -1380,20 +1381,17 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
         corrupted();
       }
     
-      auto const * ambp = std::next(address, aoff);
-      unsigned long const amb_entries = load_uint32_be(ambp);
-      ambp = std::next(ambp, sizeof(UINT32));
+      auto const ambiguities = entry.drop(static_cast<std::size_t>(aoff));
+      unsigned long const amb_entries = load_uint32_be(ambiguities.first(sizeof(UINT32)).data());
+      auto const table = ambiguities.drop(sizeof(UINT32));
       unsigned long const big_table = (amb_entries >> 31);
     
       if (big_table != 0U)
       {
 	auto const entries = static_cast<unsigned long>((amb_bytes - 4) / 8);
-	auto const * ambp64 = std::next(address, aoff + 4);
-
 	for(unsigned long i=0; i < entries; i++)
 	{
-	  unsigned long const e = load_uint64_be(ambp64);
-	  ambp64 = std::next(ambp64, sizeof(std::uint64_t));
+	  unsigned long const e = load_uint64_be(table.subspan(i * sizeof(std::uint64_t), sizeof(std::uint64_t)).data());
 	  unsigned long const n = e >> 60;
 	  unsigned long const r = ((e >> 48) & 0xfff) + 1;
 	  unsigned long const o = e & 0x0000fffffffffff;
@@ -1411,8 +1409,7 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
 
 	for(unsigned long i=0; i < entries; i++)
 	{
-	  unsigned int const e = load_uint32_be(ambp);
-	  ambp = std::next(ambp, sizeof(UINT32));
+	  unsigned int const e = load_uint32_be(table.subspan(i * sizeof(UINT32), sizeof(UINT32)).data());
 	  unsigned int const n = e >> 28;
 	  unsigned int const r = ((e >> 24) & 0xf) + 1;
 	  unsigned int const o = e & 0x00ffffff;
