@@ -186,6 +186,9 @@ private:
 
 }  // anonymous namespace
 
+// the two files of a volume that a thread maps windows of
+enum struct MappedFile : unsigned char { sequences, headers };
+
 // a volume of the database: its index, sequence and header files, and
 // the membership mask of a masked (alias) database
 class Volume
@@ -200,40 +203,65 @@ public:
   auto is_member(long s) const -> bool;
   auto reset() -> void;
   auto close() -> void;
+  // the offset in its file of the entry of sequence s (s = seqcount:
+  // the end of the last entry)
+  auto entry_start(MappedFile file, long s) const -> long
+  {
+    return offset_entry((file == MappedFile::sequences) ? offset_xsq : offset_xhr, s);
+  }
+  // the offset in the sequence file of the ambiguity table of sequence
+  // s (nucleotides: the end of its packed nucleotides)
+  auto ambiguity_start(long const s) const -> long
+  {
+    return offset_entry(offset_amb, s);
+  }
+  // the sequence or header file, open
+  auto descriptor(MappedFile const file) const -> int
+  {
+    return (file == MappedFile::sequences) ? fd_xsq.descriptor() : fd_xhr.descriptor();
+  }
+  // the name of the sequence file (error messages)
+  auto sequence_file_name() const -> std::string const &
+  {
+    return name_xsq;
+  }
+
+  // the underlying unmasked volume
+
+  long version = 0;
+  std::string title;
+  std::string time;
+
+  long seqcount = 0;
+  long longest = 0;
+  std::int64_t symcount = 0;
+
+  // the masked volume - for masked files (swissprot, pdbaa, pdbnt)
+  std::int64_t masked_length = 0;
+  long masked_nseq = 0;
+
+private:
   // an entry of an offset table of the index file (at byte table of the
   // file: seqcount + 1 big-endian 32-bit offsets)
   auto offset_entry(long table, long index) const -> long;
 
-  // the underlying unmasked volume
-
-  long version;
-  std::string title;
-  std::string time;
-
-  long seqcount;
-  long longest;
-  std::int64_t symcount;
-
-  // the masked volume - for masked files (swissprot, pdbaa, pdbnt)
-  std::int64_t masked_length;
-  long masked_nseq;
-  long masked_maxoid;
-  long masked_memb_bit;
+  long masked_maxoid = 0;
+  long masked_memb_bit = 0;
   std::string masked_mskfile;
 
   //
 
-  long offset_xhr;
-  long offset_xsq;
-  long offset_amb;
+  long offset_xhr = 0;
+  long offset_xsq = 0;
+  long offset_amb = 0;
 
   ReadOnlyFile fd_xin; // entire mapped
   ReadOnlyFile fd_xsq; // partially mapped
   ReadOnlyFile fd_xhr; // open for normal read
   ReadOnlyFile fd_msk; // mapped
 
-  long len_xsq;
-  long len_xhr;
+  long len_xsq = 0;
+  long len_xhr = 0;
   std::string name_xsq;  // for the error messages of blastdb::getsequence()
 
   MemoryMap xin_map; // mapped address of xin file
@@ -349,9 +377,6 @@ struct Database
 };
 
 namespace {
-
-// the two files of a volume that a thread maps windows of
-enum struct MappedFile : unsigned char { sequences, headers };
 
 // a window over a sequence or header file of a volume: the entries of
 // the database sequences first to last, mapped by map()
@@ -1245,17 +1270,15 @@ auto FileWindow::map(Database const & database, MappedFile const file,
 
   // find new map area
   
-  auto const table = (file == MappedFile::sequences) ? v1->offset_xsq : v1->offset_xhr;
-  long const offset1 = v1->offset_entry(table, s1);
-  long const offset2 = v1->offset_entry(table, s2 + 1);
+  long const offset1 = v1->entry_start(file, s1);
+  long const offset2 = v1->entry_start(file, s2 + 1);
   long const pagesize = getpagesize();
   long const offset = offset1 - (offset1 % pagesize);
   long const length = offset2 - offset;
   
   // map it
   
-  auto const & fd = (file == MappedFile::sequences) ? v1->fd_xsq : v1->fd_xhr;
-  auto const mapped = region_.map(fd.descriptor(), offset, length);
+  auto const mapped = region_.map(v1->descriptor(file), offset, length);
   
   //  fprintf(stderr, "offset: %ld, length: %ld\n", offset, length);
 
@@ -1305,8 +1328,8 @@ auto blastdb::getsequence_ntlength(SequenceReader const & t, long const seqno) -
   long s = 0;
   auto const & v = t.database.volumes.find(seqno, s);
 
-  long const offset1 = v.offset_entry(v.offset_xsq, s);
-  long const offset3 = v.offset_entry(v.offset_amb, s);
+  long const offset1 = v.entry_start(MappedFile::sequences, s);
+  long const offset3 = v.ambiguity_start(s);
   auto const packed = t.map_seq.bytes(offset1, offset3);
   return packed_nt_length(packed.data(), static_cast<long>(packed.size()));
 }
@@ -1322,8 +1345,8 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
   long s = 0;
   auto * const v = & t.database.volumes.find(seqno, s);
 
-  long const offset1 = v->offset_entry(v->offset_xsq, s);
-  long const offset2 = v->offset_entry(v->offset_xsq, s + 1);
+  long const offset1 = v->entry_start(MappedFile::sequences, s);
+  long const offset2 = v->entry_start(MappedFile::sequences, s + 1);
   long const length = offset2 - offset1;
   auto const entry = t.map_seq.bytes(offset1, offset2);
 
@@ -1331,7 +1354,7 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
   {
     /* decompress nucleotide sequence */
 
-    long const offset3 = v->offset_entry(v->offset_amb, s);
+    long const offset3 = v->ambiguity_start(s);
     long const aoff = offset3 - offset1;
     assert(aoff >= 1);  // checked when the volume is opened (KI-23)
 
@@ -1369,7 +1392,7 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
     // past the buffer)
     auto const corrupted = [v]() -> void
       {
-        fatal(std::string("Database sequence file ") + v->name_xsq + " is truncated or corrupted.");
+        fatal(std::string("Database sequence file ") + v->sequence_file_name() + " is truncated or corrupted.");
       };
 
     if (amb_bytes > 0)
@@ -1497,8 +1520,8 @@ auto blastdb::getheader(HeaderReader const & t, long seqno) -> View<char>
   long s = 0;
   auto const * const v = & t.database.volumes.find(seqno, s);
 
-  long const offset1 = v->offset_entry(v->offset_xhr, s);
-  long const offset2 = v->offset_entry(v->offset_xhr, s + 1);
+  long const offset1 = v->entry_start(MappedFile::headers, s);
+  long const offset2 = v->entry_start(MappedFile::headers, s + 1);
   assert(offset2 >= offset1);
   return t.map_hdr.bytes(offset1, offset2);
 }
