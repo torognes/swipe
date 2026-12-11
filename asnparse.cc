@@ -905,7 +905,7 @@ auto parse_blast_def_line_set(asnparse_info & p, Accept accept) -> void
     {
       p.defline.clear();
       parse_blast_def_line(p);
-      if ((p.taxids->check(static_cast<long>(p.taxid)) != 0) && ((p.memberships & p.memb) == p.memb))
+      if (p.taxids->check(static_cast<long>(p.taxid)) and ((p.memberships & p.memb) == p.memb))
       {
 	accept(p.defline);
       }

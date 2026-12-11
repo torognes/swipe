@@ -489,8 +489,8 @@ struct HeaderLayout
 // per taxid
 struct TaxidFilter
 {
-  // non-zero when the taxid passes the filter (always, without -x)
-  auto check(long taxid) const -> long;
+  // true when the taxid passes the filter (always, without -x)
+  auto check(long taxid) const -> bool;
   // true with -x
   auto is_active() const -> bool;
   // the taxids of the file, separated by white space (fatal error

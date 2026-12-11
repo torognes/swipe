@@ -946,7 +946,7 @@ auto Volume::set_mask(al_info_t const & alias, std::string const & mskfile) -> v
 }
 
 
-auto TaxidFilter::check(long taxid) const -> long
+auto TaxidFilter::check(long taxid) const -> bool
 {
 
   if (not bitmap_.empty())
@@ -956,11 +956,11 @@ auto TaxidFilter::check(long taxid) const -> long
 
     if ((byteno >= 0) and (static_cast<std::size_t>(byteno) < bitmap_.size()))
     {
-      return (bitmap_[static_cast<std::size_t>(byteno)] >> bitno) & 1;
+      return ((bitmap_[static_cast<std::size_t>(byteno)] >> bitno) & 1) != 0;
     }
-    return 0;
+    return false;
   }
-  return 1;
+  return true;
 }
 
 auto TaxidFilter::is_active() const -> bool
