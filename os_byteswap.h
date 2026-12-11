@@ -25,7 +25,7 @@
 
 // imported from vsearch (src/utils/os_byteswap.hpp and os_byteswap.cpp,
 // commit 234522e1); swipe change: the definitions are inline, in this
-// header (out of line, the calls of db_getsequence() cost +0.17%
+// header (out of line, the calls of blastdb::getsequence() cost +0.17%
 // instructions: callgrind, blastp vs pdbaa)
 
 #ifndef SWIPE_OS_BYTESWAP_H

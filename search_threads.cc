@@ -63,7 +63,7 @@ constexpr std::size_t search_block_residues = 4;
 auto search_init(Parameters const & parameters, SearchWork const & work,
                  search_data & data) -> void
 {
-  data.dbt = db_thread_create(work.database);
+  data.dbt = blastdb::thread_create(work.database);
   // the 7-bit and the 16-bit kernels share the profile buffer and the
   // query tables: 4 database residues x 16 bytes of lanes per row (32
   // bytes with AVX2)
@@ -217,13 +217,13 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 
   if (parameters.taxidfilename != nullptr)
   {
-    db_mapheaders(*data.dbt, data.seqfirst, data.seqlast);
+    blastdb::mapheaders(*data.dbt, data.seqfirst, data.seqlast);
   }
 
   data.start_count = 0;
   for(long seqno = data.seqfirst; seqno <= data.seqlast; seqno++)
   {
-    if (db_check_inclusion(*data.dbt, seqno) != 0)
+    if (blastdb::check_inclusion(*data.dbt, seqno) != 0)
     {
       if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
       {
@@ -252,7 +252,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
   
   // fprintf(out, "Mapping seqnos %ld to %ld\n", s1, s2);
 
-  db_mapsequences(*data.dbt, s1, s2);
+  blastdb::mapsequences(*data.dbt, s1, s2);
 
   for (long qstrand = data.qstrand1; qstrand <= data.qstrand2; qstrand++)
   {
@@ -370,7 +370,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 	{
 	  auto const entry = unpack_entry(seqnosf);
       
-	  auto const sequence = db_getsequence(*data.dbt, entry.seqno, entry.where, 0);
+	  auto const sequence = blastdb::getsequence(*data.dbt, entry.seqno, entry.where, 0);
 	  auto const * dbegin = sequence.begin();
 	  auto const * dend = sequence.end();
       

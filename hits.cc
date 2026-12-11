@@ -665,22 +665,22 @@ auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
   auto & hit_list = results.hits;
   struct hits_entry * h = &hit_entry(hit_list, i);
 
-  db_mapheaders(t, h->seqno, h->seqno);
+  blastdb::mapheaders(t, h->seqno, h->seqno);
 
-  auto const header = db_getheader(t, h->seqno);
+  auto const header = blastdb::getheader(t, h->seqno);
   h->header_address.assign(header.begin(), header.end());
 
   // the sequence length is needed for every hit shown (-m 7 <len>,
   // KI-37), the sequence itself only for hits with an alignment
-  db_mapsequences(t, h->seqno, h->seqno);
+  blastdb::mapsequences(t, h->seqno, h->seqno);
 
-  View<char> const sequence = db_getsequence(t, h->seqno, {h->dstrand, h->dframe}, 0);
+  View<char> const sequence = blastdb::getsequence(t, h->seqno, {h->dstrand, h->dframe}, 0);
   h->dlen = static_cast<long>(sequence.size());
   // the nucleotide length of a translated database sequence (0 for
   // the other search types, as before)
   bool const translated = (parameters.symtype == SymbolType::tblastn) or
     (parameters.symtype == SymbolType::tblastx);
-  h->dlennt = translated ? db_getsequence_ntlength(t, h->seqno) : 0;
+  h->dlennt = translated ? blastdb::getsequence_ntlength(t, h->seqno) : 0;
 
   if (i < hit_list.alignments)
   {
@@ -1622,7 +1622,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 
     auto const anchor = make_anchor(hit_list, query.symtype, run.queryno, i);
 
-    auto const deflinetable = db_parse_header(t, make_view(hit_entry(hit_list, i).header_address), 1);
+    auto const deflinetable = blastdb::parse_header(t, make_view(hit_entry(hit_list, i).header_address), 1);
     auto const parts = hits_defline_split(deflinetable[0].c_str());
 
     fprint(out, "\t\t\t<shortVersionHit>\n");
@@ -1713,7 +1713,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
       fprint(out, make_view(anchor));
       fprint(out, "</longVersionAnchor>\n");
       
-      auto const deflinetable = db_parse_header(t, make_view(hit_entry(hit_list, i).header_address), 1);
+      auto const deflinetable = blastdb::parse_header(t, make_view(hit_entry(hit_list, i).header_address), 1);
       fprint(out, "\t\t\t\t<linkContainer>\n");
       
       for (auto const & defline : deflinetable)
@@ -1971,7 +1971,7 @@ auto hits_show_xml(Parameters const & parameters,
     HeaderLayout layout;
     layout.show_gis = parameters.show_gis;
     layout.escaping = Escaping::xml;
-    db_showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
+    blastdb::showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
     fprint(out, "</name>\n");
     fprint(out, "      <len>");
     fprint_integer(out, dlen);
@@ -2245,7 +2245,7 @@ auto hits_show_xml_blast(Parameters const & parameters,
   for (long i = 0; i < shown.alignments; i++)
   {
     auto const & entry = hit_entry(hit_list, i);
-    auto const deflines = db_parse_header(t, make_view(entry.header_address), parameters.show_gis);
+    auto const deflines = blastdb::parse_header(t, make_view(entry.header_address), parameters.show_gis);
     assert(not deflines.empty());
     auto const first = split_defline(deflines.front());
     // the other deflines of a redundant entry follow the title, as
@@ -2411,7 +2411,7 @@ auto hits_show_tsv(Parameters const & parameters,
     HeaderLayout layout;
     layout.show_gis = 1;
     layout.text = DeflineText::identifier;
-    db_showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
+    blastdb::showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
     
     
     auto const hit = aligned_hit(parameters, scores, hit_list, i);
@@ -2479,7 +2479,7 @@ auto hits_show_plain(Parameters const & parameters,
 	layout.show_gis = parameters.show_gis;
 	layout.maxlen = headerlen;
 	layout.linelen = headerlen;
-	db_showheader(t, 
+	blastdb::showheader(t, 
 		      make_view(hit.header_address), layout);
 
 	auto const score = hit.score;
@@ -2540,7 +2540,7 @@ auto hits_show_plain(Parameters const & parameters,
 	layout.indent = alignment_header_indent;
 	layout.linelen = alignment_header_width;
 	layout.maxdeflines = LONG_MAX;
-	db_showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
+	blastdb::showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
 	if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
 	{
 	  fprint(out, "          Length = ");
@@ -2774,7 +2774,7 @@ auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
   ShownHits const shown {std::min(count, hit_list.descriptions),
                          std::min(count, hit_list.alignments)};
 
-  auto const t = db_thread_create(database);
+  auto const t = blastdb::thread_create(database);
 
   if(view == OutputFormat::plain)
   {
@@ -2796,7 +2796,7 @@ auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
   }
   else if (view==OutputFormat::paralign_xml)
   {
-    hits_show_xml_paralign(parameters, scores, results, run, db_summary(database), shown, *t);
+    hits_show_xml_paralign(parameters, scores, results, run, blastdb::summary(database), shown, *t);
   }
 }
 

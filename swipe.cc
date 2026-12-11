@@ -175,7 +175,7 @@ auto clock_stop(Parameters const & parameters, DatabaseSummary const & summary,
 auto work(Parameters const & parameters, ScoreMatrices const & matrices,
           Database const & database, long const queryno) -> void
 {
-  auto const & summary = db_summary(database);
+  auto const & summary = blastdb::summary(database);
   args_show(parameters, summary);
   auto const results = hits_init(parameters, summary);
 
@@ -229,16 +229,16 @@ auto main(int argc, char**argv) -> int
   auto const parameters = args_init(argc, argv);
 
   // the database of the search (one per run)
-  auto const database = db_open(parameters);
+  auto const database = blastdb::open(parameters);
   
 
   if(parameters.dump != 0)
   {
-    auto const t = db_thread_create(*database);
-    long const seqcount = db_summary(*database).seqcount;
+    auto const t = blastdb::thread_create(*database);
+    long const seqcount = blastdb::summary(*database).seqcount;
     for (long i = 0; i < seqcount; i++)
     {
-      db_show_fasta(*t, i, {0, 0}, parameters.dump - 1);
+      blastdb::show_fasta(*t, i, {0, 0}, parameters.dump - 1);
     }
   }
   else
