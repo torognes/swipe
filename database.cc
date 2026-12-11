@@ -226,21 +226,33 @@ public:
     return name_xsq;
   }
 
-  // the underlying unmasked volume
-
-  long version = 0;
-  std::string title;
-  std::string time;
-
-  long seqcount = 0;
-  long longest = 0;
-  std::int64_t symcount = 0;
-
-  // the masked volume - for masked files (swissprot, pdbaa, pdbnt)
-  std::int64_t masked_length = 0;
-  long masked_nseq = 0;
+  // the index header: the format version, title and date of the
+  // volume, its sequences and residues, its longest sequence
+  auto version() const -> long { return version_; }
+  auto title() const -> std::string const & { return title_; }
+  auto time() const -> std::string const & { return time_; }
+  auto seqcount() const -> long { return seqcount_; }
+  auto symcount() const -> std::int64_t { return symcount_; }
+  auto longest() const -> long { return longest_; }
+  // the members of the mask (alias database): sequences, residues
+  auto masked_nseq() const -> long { return masked_nseq_; }
+  auto masked_length() const -> std::int64_t { return masked_length_; }
 
 private:
+  // the underlying unmasked volume
+
+  long version_ = 0;
+  std::string title_;
+  std::string time_;
+
+  long seqcount_ = 0;
+  long longest_ = 0;
+  std::int64_t symcount_ = 0;
+
+  // the masked volume - for masked files (swissprot, pdbaa, pdbnt)
+  std::int64_t masked_length_ = 0;
+  long masked_nseq_ = 0;
+
   // an entry of an offset table of the index file (at byte table of the
   // file: seqcount + 1 big-endian 32-bit offsets)
   auto offset_entry(long table, long index) const -> long;
@@ -327,11 +339,11 @@ public:
     s = seqno;
     for (auto const & volume : *this)
     {
-      if (s < volume.seqcount)
+      if (s < volume.seqcount())
       {
         return volume;
       }
-      s -= volume.seqcount;
+      s -= volume.seqcount();
     }
     s = 0;
     fatal("Cant find database volume.");
@@ -491,16 +503,16 @@ namespace {
 
 auto Volume::reset() -> void
 {
-  version = 0;
-  title.clear();
-  time.clear();
+  version_ = 0;
+  title_.clear();
+  time_.clear();
 
-  seqcount = 0;
-  longest = 0;
-  symcount = 0;
+  seqcount_ = 0;
+  longest_ = 0;
+  symcount_ = 0;
   
-  masked_length = 0;
-  masked_nseq = 0;
+  masked_length_ = 0;
+  masked_nseq_ = 0;
   masked_maxoid = 0;
   masked_memb_bit = 0;
   masked_mskfile.clear();
@@ -796,19 +808,19 @@ auto Volume::open(SymbolType symbol_type, char const * basename) -> void
   };
 
   check_xin_room(p, 3 * uint32_bytes);  // version, symbol type, title length
-  version = next_uint32();
+  version_ = next_uint32();
   
   // BLAST database versions 4 and 5 have the same files, except for
   // two fields of the index header of version 5: a volume number
   // after the symbol type, and the name of an LMDB file (accession
   // lookup, not needed by swipe) after the title
-  if ((version != db_version_4) and (version != db_version_5))
+  if ((version_ != db_version_4) and (version_ != db_version_5))
   {
     fatal("Illegal database version (must be 4 or 5).");
   }
 
   static_cast<void>(next_uint32());  // sequence type (0: nucleotide, 1: protein)
-  if (version == db_version_5)
+  if (version_ == db_version_5)
   {
     check_xin_room(p, 2 * uint32_bytes);  // volume number, title length
     static_cast<void>(next_uint32());  // volume number
@@ -816,9 +828,9 @@ auto Volume::open(SymbolType symbol_type, char const * basename) -> void
   long const titlelen = next_uint32();
   check_xin_room(p, titlelen + uint32_bytes);
   // up to the first NUL, as strncpy() did
-  title.assign(p, std::find(p, std::next(p, titlelen), '\0'));
+  title_.assign(p, std::find(p, std::next(p, titlelen), '\0'));
   p = std::next(p, titlelen);
-  if (version == db_version_5)
+  if (version_ == db_version_5)
   {
     long const lmdb_name_length = next_uint32();
     check_xin_room(p, lmdb_name_length + uint32_bytes);
@@ -826,24 +838,24 @@ auto Volume::open(SymbolType symbol_type, char const * basename) -> void
   }
   unsigned const datelen = next_uint32();
   check_xin_room(p, datelen);
-  time.assign(p, std::find(p, std::next(p, datelen), '\0'));
+  time_.assign(p, std::find(p, std::next(p, datelen), '\0'));
   p = std::next(p, datelen);
   p = std::next(p, padding_after(std::distance(xin_begin, p), field_alignment));
   // sequence count, residue count, longest sequence
   check_xin_room(p, uint32_bytes + uint64_bytes + uint32_bytes);
-  seqcount = next_uint32();
-  symcount = static_cast<std::int64_t>(load_uint64_host(p));
+  seqcount_ = next_uint32();
+  symcount_ = static_cast<std::int64_t>(load_uint64_host(p));
   p = std::next(p, uint64_bytes);
-  longest = next_uint32();
+  longest_ = next_uint32();
   offset_xhr = p - xin_map.data();
-  offset_xsq = offset_xhr + (uint32_bytes * (seqcount + 1));
-  offset_amb = offset_xsq + (uint32_bytes * (seqcount + 1));
+  offset_xsq = offset_xhr + (uint32_bytes * (seqcount_ + 1));
+  offset_amb = offset_xsq + (uint32_bytes * (seqcount_ + 1));
 
   /* offset tables: seqcount + 1 header and sequence offsets, and, for
      nucleotides, seqcount + 1 ambiguity offsets */
   bool const is_nucleotide = (symbol_type != SymbolType::blastp) and (symbol_type != SymbolType::blastx) and (symbol_type != SymbolType::sound);
   long const tables_end = (is_nucleotide ? offset_amb : offset_xsq) +
-    (uint32_bytes * (seqcount + 1));
+    (uint32_bytes * (seqcount_ + 1));
   check_xin_room(xin_map.data(), tables_end);
 
   auto const offset_at = [this](long const table, long const seqno) -> long
@@ -851,7 +863,7 @@ auto Volume::open(SymbolType symbol_type, char const * basename) -> void
       return offset_entry(table, seqno);
     };
 
-  for (long seqno = 0; seqno < seqcount; ++seqno)
+  for (long seqno = 0; seqno < seqcount_; ++seqno)
   {
     if (offset_at(offset_xhr, seqno) > offset_at(offset_xhr, seqno + 1))
     {
@@ -876,11 +888,11 @@ auto Volume::open(SymbolType symbol_type, char const * basename) -> void
     }
   }
 
-  if (offset_at(offset_xhr, seqcount) > len_xhr)
+  if (offset_at(offset_xhr, seqcount_) > len_xhr)
   {
     fatal(std::string("Database header file ") + name_phr + " is truncated or corrupted.");
   }
-  if (offset_at(offset_xsq, seqcount) > len_xsq)
+  if (offset_at(offset_xsq, seqcount_) > len_xsq)
   {
     fatal(std::string("Database sequence file ") + name_psq + " is truncated or corrupted.");
   }
@@ -962,8 +974,8 @@ auto db_check_msk(Database const & database, long seqno) -> bool
 auto Volume::set_mask(al_info_t const & alias, std::string const & mskfile) -> void
 {
   masked_mskfile  = mskfile;
-  masked_length   = alias.length;
-  masked_nseq     = alias.nseq;
+  masked_length_   = alias.length;
+  masked_nseq_     = alias.nseq;
   masked_maxoid   = alias.maxoid;
   masked_memb_bit = alias.memb_bit;
 }
@@ -1092,12 +1104,12 @@ namespace {
 // the totals of a volume added to the totals of the database
 auto add_volume_totals(DatabaseSummary & summary, Volume const & volume) -> void
 {
-  summary.seqcount += volume.seqcount;
-  summary.symcount += volume.symcount;
-  summary.masked_seqcount += volume.masked_nseq;
-  summary.masked_symcount += volume.masked_length;
+  summary.seqcount += volume.seqcount();
+  summary.symcount += volume.symcount();
+  summary.masked_seqcount += volume.masked_nseq();
+  summary.masked_symcount += volume.masked_length();
 
-  summary.longest = std::max(volume.longest, summary.longest);
+  summary.longest = std::max(volume.longest(), summary.longest);
 }
 
 }  // anonymous namespace
@@ -1190,13 +1202,13 @@ auto blastdb::open(Parameters const & parameters) -> DatabasePtr
 
 
     database->memb_bit = 0;
-    database->summary.title    = database->volumes.at(0).title;
+    database->summary.title    = database->volumes.at(0).title();
     add_volume_totals(database->summary, *v);
 
   }
   
-  database->summary.version  = database->volumes.at(0).version;
-  database->summary.time     = database->volumes.at(0).time;
+  database->summary.version  = database->volumes.at(0).version();
+  database->summary.time     = database->volumes.at(0).time();
   
   if(database->memb_bit == 0)
   {
@@ -1207,7 +1219,7 @@ auto blastdb::open(Parameters const & parameters) -> DatabasePtr
   database->summary.masked = database->memb_bit > 0;
   for (auto const & volume : database->volumes)
   {
-    database->summary.volume_seqcounts.push_back(volume.seqcount);
+    database->summary.volume_seqcounts.push_back(volume.seqcount());
   }
 
   
@@ -1221,8 +1233,8 @@ auto blastdb::open(Parameters const & parameters) -> DatabasePtr
 
 auto Volume::close() -> void
 {
-  title.clear();
-  time.clear();
+  title_.clear();
+  time_.clear();
   masked_mskfile.clear();
 
   xin_map.reset();
