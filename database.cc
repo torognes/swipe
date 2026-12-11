@@ -1369,6 +1369,92 @@ auto blastdb::getsequence_ntlength(SequenceReader const & t, long const seqno) -
   return packed_nt_length(packed.data(), static_cast<long>(packed.size()));
 }
 
+namespace {
+
+// the nt_length nucleotides of a packed sequence (four per byte),
+// one per byte into nt, then a NUL (nt holds nt_length + 1 bytes)
+auto unpack_nucleotides(View<char> const packed, long const nt_length,
+                        char * const nt) -> void
+{
+  for(long j=0; j < nt_length/4; j++)
+  {
+    auto const b = static_cast<unsigned char>(packed[static_cast<std::size_t>(j)]);
+    std::memcpy(std::next(nt, 4 * j), &decompress_nt[b], sizeof(unsigned int));
+  }
+  
+  for(long i=4*(nt_length/4); i<nt_length; i++)
+  {
+    auto const b = static_cast<unsigned char>(packed[static_cast<std::size_t>(i/4)]);
+    nt[i] = static_cast<char>(1 << ((b >> ((3-(i&3))<<1)) & 3));
+  }
+  nt[nt_length] = 0;
+}
+
+// the ambiguity table: a 32-bit entry count, then entries that
+// must stay within the sequence (KI-46: a corrupted entry wrote
+// past the buffer)
+auto apply_ambiguities(View<char> const ambiguities, long const nt_length,
+                       char * const nt, std::string const & file_name) -> void
+{
+  long const amb_bytes = static_cast<long>(ambiguities.size());
+
+  auto const corrupted = [&file_name]() -> void
+    {
+      fatal(std::string("Database sequence file ") + file_name + " is truncated or corrupted.");
+    };
+
+  if (amb_bytes > 0)
+  {
+    //    printf("#number of ambiguity fixup bytes: %ld\n", amb_bytes);
+    if (amb_bytes < uint32_bytes)
+    {
+      corrupted();
+    }
+  
+    unsigned long const amb_entries = load_uint32_be(ambiguities.first(sizeof(UINT32)).data());
+    auto const table = ambiguities.drop(sizeof(UINT32));
+    unsigned long const big_table = (amb_entries >> 31);
+  
+    if (big_table != 0U)
+    {
+	auto const entries = static_cast<unsigned long>((amb_bytes - 4) / 8);
+	for(unsigned long i=0; i < entries; i++)
+	{
+	  auto const e = load_uint64_be(table.subspan(i * sizeof(std::uint64_t), sizeof(std::uint64_t)).data());
+	  auto const n = e >> 60;
+	  auto const r = ((e >> 48) & 0xfff) + 1;
+	  auto const o = e & 0x0000fffffffffff;
+	  if (o + r > static_cast<unsigned long>(nt_length))
+	  {
+	    corrupted();
+	  }
+
+	  std::fill_n(std::next(nt, static_cast<std::ptrdiff_t>(o)), r, static_cast<char>(n));
+	}
+    }
+    else
+    {
+	auto const entries = static_cast<unsigned long>((amb_bytes - 4) / 4);
+
+	for(unsigned long i=0; i < entries; i++)
+	{
+	  auto const e = load_uint32_be(table.subspan(i * sizeof(UINT32), sizeof(UINT32)).data());
+	  auto const n = e >> 28;
+	  auto const r = ((e >> 24) & 0xf) + 1;
+	  auto const o = e & 0x00ffffff;
+	  if (o + r > static_cast<unsigned long>(nt_length))
+	  {
+	    corrupted();
+	  }
+
+	  std::fill_n(std::next(nt, static_cast<std::ptrdiff_t>(o)), r, static_cast<char>(n));
+	}
+    }
+  }
+}
+
+}  // anonymous namespace
+
 auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const where,
 		    std::size_t c) -> View<char>
 {
@@ -1393,8 +1479,6 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
     long const aoff = offset3 - offset1;
     assert(aoff >= 1);  // checked when the volume is opened (KI-23)
 
-    long const amb_bytes = length - aoff;
-
     // the packed nucleotides, then the ambiguity table
     auto const packed = entry.first(static_cast<std::size_t>(aoff));
     long const nt_length = packed_nt_length(packed.data(), aoff);
@@ -1409,77 +1493,11 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
     }
     auto * const nt = ntbuffer.data();
 
-    for(long j=0; j < nt_length/4; j++)
-    {
-      auto const b = static_cast<unsigned char>(packed[static_cast<std::size_t>(j)]);
-      std::memcpy(std::next(nt, 4 * j), &decompress_nt[b], sizeof(unsigned int));
-    }
-    
-    for(long i=4*(nt_length/4); i<nt_length; i++)
-    {
-      auto const b = static_cast<unsigned char>(packed[static_cast<std::size_t>(i/4)]);
-      nt[i] = static_cast<char>(1 << ((b >> ((3-(i&3))<<1)) & 3));
-    }
-    nt[nt_length] = 0;
-    
-    // the ambiguity table: a 32-bit entry count, then entries that
-    // must stay within the sequence (KI-46: a corrupted entry wrote
-    // past the buffer)
-    auto const corrupted = [v]() -> void
-      {
-        fatal(std::string("Database sequence file ") + v->sequence_file_name() + " is truncated or corrupted.");
-      };
+    unpack_nucleotides(packed, nt_length, nt);
 
-    if (amb_bytes > 0)
-    {
-      //    printf("#number of ambiguity fixup bytes: %ld\n", amb_bytes);
-      if (amb_bytes < uint32_bytes)
-      {
-        corrupted();
-      }
-    
-      auto const ambiguities = entry.drop(static_cast<std::size_t>(aoff));
-      unsigned long const amb_entries = load_uint32_be(ambiguities.first(sizeof(UINT32)).data());
-      auto const table = ambiguities.drop(sizeof(UINT32));
-      unsigned long const big_table = (amb_entries >> 31);
-    
-      if (big_table != 0U)
-      {
-	auto const entries = static_cast<unsigned long>((amb_bytes - 4) / 8);
-	for(unsigned long i=0; i < entries; i++)
-	{
-	  auto const e = load_uint64_be(table.subspan(i * sizeof(std::uint64_t), sizeof(std::uint64_t)).data());
-	  auto const n = e >> 60;
-	  auto const r = ((e >> 48) & 0xfff) + 1;
-	  auto const o = e & 0x0000fffffffffff;
-	  if (o + r > static_cast<unsigned long>(nt_length))
-	  {
-	    corrupted();
-	  }
+    apply_ambiguities(entry.drop(static_cast<std::size_t>(aoff)), nt_length, nt,
+                      v->sequence_file_name());
 
-	  std::fill_n(std::next(nt, static_cast<std::ptrdiff_t>(o)), r, static_cast<char>(n));
-	}
-      }
-      else
-      {
-	auto const entries = static_cast<unsigned long>((amb_bytes - 4) / 4);
-
-	for(unsigned long i=0; i < entries; i++)
-	{
-	  auto const e = load_uint32_be(table.subspan(i * sizeof(UINT32), sizeof(UINT32)).data());
-	  auto const n = e >> 28;
-	  auto const r = ((e >> 24) & 0xf) + 1;
-	  auto const o = e & 0x00ffffff;
-	  if (o + r > static_cast<unsigned long>(nt_length))
-	  {
-	    corrupted();
-	  }
-
-	  std::fill_n(std::next(nt, static_cast<std::ptrdiff_t>(o)), r, static_cast<char>(n));
-	}
-      }
-    }
-    
     if (t.database.symtype == SymbolType::blastn)
     {
       if (strand != 0)
