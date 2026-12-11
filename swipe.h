@@ -274,16 +274,7 @@ struct query_s
   std::string description;
   long dlen;
   SymbolType symtype;
-  QueryStrands strands;
-  // the codon translation table of the genetic code of the query (-Q)
-  std::array<char, translation_table_size> translation;
-  signed char const * map;
   char const * sym;
-
-  FILE * input;  // the query file (stdin with "-")
-  // next line of the query file, with its end-of-line character (an
-  // empty string means the end of the file)
-  std::string line;
 };
 
 extern struct query_s query;
@@ -352,10 +343,20 @@ auto fullsw(char const * dseq,
 	    long gap_open_extend,
 	    long gap_extend_penalty) -> long;
 
+// the query file and the settings of its queries (query.cc), owned
+// by a QueryReaderPtr from query_init(); the deleter closes the file
+struct QueryReader;
+
+struct QueryReaderDelete
+{
+  auto operator()(QueryReader * reader) const noexcept -> void;
+};
+
+using QueryReaderPtr = std::unique_ptr<QueryReader, QueryReaderDelete>;
+
 auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands,
-                long query_gencode) -> void;
-auto query_exit() -> void;
-auto query_read() -> int;
+                long query_gencode) -> QueryReaderPtr;
+auto query_read(QueryReader & reader) -> int;
 auto query_show() -> void;
 
 // the reverse complement of a nucleotide sequence, NUL-terminated, into
@@ -418,10 +419,6 @@ constexpr auto unpack_entry(long const entry) -> SequenceEntry
 auto translate_codons(View<char> sequence, StrandFrame where,
                       std::array<char, translation_table_size> const & table,
                       Span<char> prot) -> long;
-
-// the same for the query (-Q), into a buffer resized to fit
-auto translate(View<char> sequence, StrandFrame where,
-               Buffer<char> & protein) -> long;
 
 struct asnparse_info;
 

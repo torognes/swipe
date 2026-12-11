@@ -247,14 +247,14 @@ auto main(int argc, char**argv) -> int
 
     long queryno = 0;  // the number of the query, from 0
     
-    query_init(parameters.queryname, parameters.symtype, parameters.querystrands,
-               parameters.query_gencode);
+    auto const reader = query_init(parameters.queryname, parameters.symtype,
+                                   parameters.querystrands, parameters.query_gencode);
     
     {
       hits_show_begin(parameters.view);
     }
     
-    while (query_read() != 0)
+    while (query_read(*reader) != 0)
     {
       
       work(parameters, matrices, *database, queryno);
@@ -265,8 +265,6 @@ auto main(int argc, char**argv) -> int
     {
       hits_show_end(parameters, queryno);
     }
-    
-    query_exit();
   }
 
   /* A write error (full disk, quota, broken pipe) is often deferred by
