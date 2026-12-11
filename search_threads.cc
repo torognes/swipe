@@ -46,8 +46,10 @@ namespace {
 // run where the 7-bit searches are counted, and the mutexes
 struct SearchWork : SearchPlan
 {
-  SearchWork(SearchPlan plan, QueryResults & query_results, SearchRun & search_run) :
-    SearchPlan(std::move(plan)), results(query_results), run(search_run) {}
+  SearchWork(SearchPlan plan, Database const & searched, QueryResults & query_results,
+             SearchRun & search_run) :
+    SearchPlan(std::move(plan)), database(searched), results(query_results), run(search_run) {}
+  Database const & database;  // read by the threads
   QueryResults & results;
   SearchRun & run;
   std::mutex mutex;
@@ -61,7 +63,7 @@ constexpr std::size_t search_block_residues = 4;
 auto search_init(Parameters const & parameters, SearchWork const & work,
                  search_data & data) -> void
 {
-  data.dbt = db_thread_create();
+  data.dbt = db_thread_create(work.database);
   // the 7-bit and the 16-bit kernels share the profile buffer and the
   // query tables: 4 database residues x 16 bytes of lanes per row (32
   // bytes with AVX2)
@@ -603,9 +605,10 @@ auto prepare_search(Parameters const & parameters, DatabaseSummary const & summa
 }
 
 auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices,
-                 SearchPlan plan, QueryResults & results, SearchRun & run) -> void
+                 Database const & database, SearchPlan plan,
+                 QueryResults & results, SearchRun & run) -> void
 {
-  SearchWork work(std::move(plan), results, run);
+  SearchWork work(std::move(plan), database, results, run);
   std::vector<std::thread> workers;
   workers.reserve(static_cast<std::size_t>(parameters.threads));
   for (long t = 0; t < parameters.threads; t++)

@@ -48,7 +48,9 @@ constexpr std::size_t align_bins = frame_count + 1;
 // align_threads()), and the results of the query, whose hits are aligned
 struct AlignWork
 {
-  explicit AlignWork(QueryResults & query_results) : results(query_results) {}
+  AlignWork(Database const & searched, QueryResults & query_results) :
+    database(searched), results(query_results) {}
+  Database const & database;  // read by the threads
   QueryResults & results;
   std::mutex mutex;
   long maxchunksize = 0;  // the largest chunk: the size of the lists
@@ -63,9 +65,10 @@ struct AlignWork
 auto align_init(Parameters const & parameters, AlignWork const & work,
                 search_data & data) -> void
 {
-  data.dbt = db_thread_create();
+  data.dbt = db_thread_create(work.database);
 
-  std::generate(std::begin(data.dbta), std::end(data.dbta), db_thread_create);
+  std::generate(std::begin(data.dbta), std::end(data.dbta),
+                [&work]() -> DbThread { return db_thread_create(work.database); });
 
   data.dprofile.resize(profile_bytes);
   // a symbol's row in the score profile of search16s(): 1 database
@@ -329,9 +332,9 @@ auto align_worker(Parameters const & parameters, ScoreMatrices const & matrices,
 }  // anonymous namespace
 
 auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices,
-                   QueryResults & results) -> void
+                   Database const & database, QueryResults & results) -> void
 {
-  AlignWork work(results);
+  AlignWork work(database, results);
   align_threads_init(parameters, work);
 
   std::vector<std::thread> workers;

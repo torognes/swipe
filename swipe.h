@@ -485,11 +485,21 @@ auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, TaxidFil
 auto parse_getdeflinecount(asnparse_info & p, View<char> header,
                            long memb, TaxidFilter const & taxids) -> long;
 
-auto db_open(Parameters const & parameters) -> void;
-auto db_close() -> void;
-auto db_summary() -> DatabaseSummary const &;
+// the database (database.cc: its volumes, files and filters), owned
+// by a DatabasePtr from db_open(); its files are closed by the deleter
+struct Database;
 
-auto db_thread_create() -> DbThread;
+struct DatabaseDelete
+{
+  auto operator()(Database * database) const noexcept -> void;
+};
+
+using DatabasePtr = std::unique_ptr<Database, DatabaseDelete>;
+
+auto db_open(Parameters const & parameters) -> DatabasePtr;
+auto db_summary(Database const & database) -> DatabaseSummary const &;
+
+auto db_thread_create(Database const & database) -> DbThread;
 
 auto db_parse_header(db_thread_s const & t, View<char> header,
                      long show_gis) -> std::vector<std::string>;
@@ -600,7 +610,8 @@ auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
 auto hits_show_begin(OutputFormat view) -> void;
 auto hits_show_end(Parameters const & parameters, long queries) -> void;
 auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
-               QueryResults const & results, SearchRun const & run) -> void;
+               Database const & database, QueryResults const & results,
+               SearchRun const & run) -> void;
 // a hit of the list: its database sequence, score, strands and frames
 struct Hit
 {

@@ -284,12 +284,22 @@ public:
     return std::next(volumes_.data(), count_);
   }
 
+  auto begin() const -> Volume const *
+  {
+    return volumes_.data();
+  }
+
+  auto end() const -> Volume const *
+  {
+    return std::next(volumes_.data(), count_);
+  }
+
   // the volume of the database sequence seqno (a linear search), and s,
   // the number of the sequence in the volume
-  auto find(long const seqno, long & s) -> Volume &
+  auto find(long const seqno, long & s) const -> Volume const &
   {
     s = seqno;
-    for (auto & volume : *this)
+    for (auto const & volume : *this)
     {
       if (s < volume.seqcount)
       {
@@ -321,6 +331,8 @@ private:
   long count_ = 0;
 };
 
+}  // anonymous namespace
+
 
 // the database: its volumes and their totals, the taxid filter
 struct Database
@@ -343,15 +355,13 @@ struct Database
   // (-D), for tblastn and tblastx
   std::array<char, translation_table_size> translation {{}};
 };
-using db_main_t = Database;
 
-// the database of the search (one per run)
-db_main_t db_main;
+namespace {
 
 struct db_map_s
 {
   MemoryMap region; // address in mem of mapped region (multiple of pagesize)
-  db_volume_t * map_volume = nullptr; // volume mapped
+  db_volume_t const * map_volume = nullptr; // volume mapped
   long map_offset = 0;    // offset in file of the mapped region
 };
 
@@ -359,6 +369,9 @@ struct db_map_s
 
 struct db_thread_s
 {
+  explicit db_thread_s(Database const & owner) : database(owner) {}
+
+  Database const & database;  // the database read by the thread
   // the windows over the sequence and header files: a cache, remapped
   // by db_mapsequences() and db_mapheaders() (mutable: they take a
   // const db thread)
@@ -392,10 +405,10 @@ auto db_print_seq_map(View<char> const sequence, char const * map) -> void
 
 }  // anonymous namespace
 
-auto db_thread_create() -> DbThread
+auto db_thread_create(Database const & database) -> DbThread
 {
-  DbThread thread(new db_thread_s());
-  thread->parser = parser_create(db_main.show_taxid);
+  DbThread thread(new db_thread_s(database));
+  thread->parser = parser_create(database.show_taxid);
   return thread;
 }
 
@@ -862,16 +875,16 @@ auto Volume::is_member(long const s) const -> bool
 
 namespace {
 
-auto db_check_msk(long seqno) -> long
+auto db_check_msk(Database const & database, long seqno) -> long
 {
-  if (db_main.memb_bit == 0)
+  if (database.memb_bit == 0)
   {
     return 1;
   }
   // find() sets s: it must be called before s is read (the order of a
   // call and of its arguments is unspecified in C++11)
   long s = 0;
-  auto const & volume = db_main.volumes.find(seqno, s);
+  auto const & volume = database.volumes.find(seqno, s);
   return volume.is_member(s) ? 1 : 0;
 }
 
@@ -1005,30 +1018,32 @@ auto TaxidFilter::read(char const * filename) -> void
 }
 
 
-auto db_open(Parameters const & parameters) -> void
+auto db_open(Parameters const & parameters) -> DatabasePtr
 {
+  DatabasePtr database(new Database());
+
   SymbolType const symbol_type = parameters.symtype;
   char const * const basename = parameters.databasename;
   char const * const taxidfilename = parameters.taxidfilename;
   std::unique_ptr<al_info_t> ai;
 
-  db_main.show_taxid = parameters.show_taxid;
+  database->show_taxid = parameters.show_taxid;
 
-  db_main.symtype  = symbol_type;
-  db_main.translation = translation_table(parameters.db_gencode);
+  database->symtype  = symbol_type;
+  database->translation = translation_table(parameters.db_gencode);
   
-  db_main.path = get_path(basename);
+  database->path = get_path(basename);
 
 
   ai = db_read_alias(symbol_type, basename);
   if (ai != nullptr)
   {
-    db_main.summary.title = ai->title;
-    db_main.memb_bit = ai->memb_bit;
+    database->summary.title = ai->title;
+    database->memb_bit = ai->memb_bit;
 
     for (std::size_t i = 0; i < ai->dblist.size(); i++)
     {
-      auto const basename2 = addpath(db_main.path, ai->dblist[i]);
+      auto const basename2 = addpath(database->path, ai->dblist[i]);
       
       auto const ai2 = db_read_alias(symbol_type, basename2.c_str());
       if (ai2 != nullptr)
@@ -1040,24 +1055,24 @@ auto db_open(Parameters const & parameters) -> void
 
 	for (std::size_t j = 0; j < ai2->dblist.size(); j++)
 	{
-	  auto const basename3 = addpath(db_main.path, ai2->dblist[j]);
+	  auto const basename3 = addpath(database->path, ai2->dblist[j]);
 	  
-	  auto * const v = & db_main.volumes.add();
+	  auto * const v = & database->volumes.add();
 	  v->open(symbol_type, basename3.c_str());
 	  
 	  if (ai->memb_bit != 0)
 	  {
-	    v->set_mask(*ai2, addpath(db_main.path, ai2->oidlist[j]));
+	    v->set_mask(*ai2, addpath(database->path, ai2->oidlist[j]));
 	    v->open_mask();
 	  }
 	  
 
-	  db_main.summary.seqcount += v->seqcount;
-	  db_main.summary.symcount += v->symcount;
-	  db_main.summary.masked_seqcount += v->masked_nseq;
-	  db_main.summary.masked_symcount += v->masked_length;
+	  database->summary.seqcount += v->seqcount;
+	  database->summary.symcount += v->symcount;
+	  database->summary.masked_seqcount += v->masked_nseq;
+	  database->summary.masked_symcount += v->masked_length;
 	  
-	  db_main.summary.longest = std::max(v->longest, db_main.summary.longest);
+	  database->summary.longest = std::max(v->longest, database->summary.longest);
 	  
 	  
 	}
@@ -1067,7 +1082,7 @@ auto db_open(Parameters const & parameters) -> void
         if (ai->oidlist.empty())
           {
             ai->memb_bit = 0;
-            db_main.memb_bit = 0;
+            database->memb_bit = 0;
           }
 
 	  if ((ai->memb_bit != 0) && ((ai->oidlist.size() != 1) || (ai->dblist.size() != 1)))
@@ -1075,22 +1090,22 @@ auto db_open(Parameters const & parameters) -> void
 	    fatal("Illegal alias file (1).");
 	  }
 
-	auto * const v = & db_main.volumes.add();
+	auto * const v = & database->volumes.add();
 	v->open(symbol_type, basename2.c_str());
 	
 	if (ai->memb_bit != 0)
 	{
-	  v->set_mask(*ai, addpath(db_main.path, ai->oidlist[i]));
+	  v->set_mask(*ai, addpath(database->path, ai->oidlist[i]));
 	  v->open_mask();
 	}
 
 
-	db_main.summary.seqcount += v->seqcount;
-	db_main.summary.symcount += v->symcount;
-	db_main.summary.masked_seqcount += v->masked_nseq;
-	db_main.summary.masked_symcount += v->masked_length;
+	database->summary.seqcount += v->seqcount;
+	database->summary.symcount += v->symcount;
+	database->summary.masked_seqcount += v->masked_nseq;
+	database->summary.masked_symcount += v->masked_length;
 	
-	db_main.summary.longest = std::max(v->longest, db_main.summary.longest);
+	database->summary.longest = std::max(v->longest, database->summary.longest);
 	
       }
       
@@ -1098,41 +1113,42 @@ auto db_open(Parameters const & parameters) -> void
   }
   else
   {
-    auto * const v = & db_main.volumes.add();
+    auto * const v = & database->volumes.add();
     v->open(symbol_type, basename);
     
 
 
-    db_main.memb_bit = 0;
-    db_main.summary.title    = db_main.volumes.at(0).title;
-    db_main.summary.seqcount = db_main.volumes.at(0).seqcount;
-    db_main.summary.symcount = db_main.volumes.at(0).symcount;
-    db_main.summary.longest  = db_main.volumes.at(0).longest;
+    database->memb_bit = 0;
+    database->summary.title    = database->volumes.at(0).title;
+    database->summary.seqcount = database->volumes.at(0).seqcount;
+    database->summary.symcount = database->volumes.at(0).symcount;
+    database->summary.longest  = database->volumes.at(0).longest;
 
   }
   
-  db_main.summary.version  = db_main.volumes.at(0).version;
-  db_main.summary.time     = db_main.volumes.at(0).time;
+  database->summary.version  = database->volumes.at(0).version;
+  database->summary.time     = database->volumes.at(0).time;
   
-  if(db_main.memb_bit == 0)
+  if(database->memb_bit == 0)
   {
-    db_main.summary.masked_seqcount = db_main.summary.seqcount;
-    db_main.summary.masked_symcount = db_main.summary.symcount;
+    database->summary.masked_seqcount = database->summary.seqcount;
+    database->summary.masked_symcount = database->summary.symcount;
   }
 
-  db_main.summary.masked = db_main.memb_bit > 0;
-  for (auto const & volume : db_main.volumes)
+  database->summary.masked = database->memb_bit > 0;
+  for (auto const & volume : database->volumes)
   {
-    db_main.summary.volume_seqcounts.push_back(volume.seqcount);
+    database->summary.volume_seqcounts.push_back(volume.seqcount);
   }
 
   
   if (taxidfilename != nullptr)
   {
-    db_main.taxids.read(taxidfilename);
+    database->taxids.read(taxidfilename);
   }
-}
 
+  return database;
+}
 
 auto Volume::close() -> void
 {
@@ -1150,17 +1166,15 @@ auto Volume::close() -> void
 }
 
 
-auto db_close() -> void
+auto DatabaseDelete::operator()(Database * const database) const noexcept -> void
 {
-  db_main.volumes.close();
-  db_main.path.clear();
-  db_main.summary = DatabaseSummary();
-  db_main.taxids = TaxidFilter();
+  database->volumes.close();
+  delete database;  // and its taxid filter
 }
 
-auto db_summary() -> DatabaseSummary const &
+auto db_summary(Database const & database) -> DatabaseSummary const &
 {
-  return db_main.summary;
+  return database.summary;
 }
 
 namespace {
@@ -1170,7 +1184,7 @@ enum struct MappedFile : unsigned char { sequences, headers };
 
 // map into m the window of a sequence or header file that holds the
 // sequences firstseqno to lastseqno (in one volume)
-auto map_region(db_map_s & m, MappedFile const file,
+auto map_region(Database const & database, db_map_s & m, MappedFile const file,
                 long const firstseqno, long const lastseqno) -> void
 {
   // unmap if some map exist
@@ -1179,8 +1193,8 @@ auto map_region(db_map_s & m, MappedFile const file,
 
   long s1 = 0;
   long s2 = 0;
-  auto * const v1 = & db_main.volumes.find(firstseqno, s1);
-  auto const * const v2 = & db_main.volumes.find(lastseqno, s2);
+  auto const * const v1 = & database.volumes.find(firstseqno, s1);
+  auto const * const v2 = & database.volumes.find(lastseqno, s2);
   
   //  printf("first seqno: %ld -> vol %p, seq %ld\n", firstseqno, v1, s1);
   //  printf("last seqno: %ld -> vol %p, seq %ld\n", lastseqno, v2, s2);
@@ -1224,12 +1238,12 @@ auto db_mapsequences(db_thread_s const & t, long firstseqno, long lastseqno) -> 
 {
   //  printf("db_mapsequence called with seqnos %ld-%ld.\n", firstseqno, lastseqno);
 
-  map_region(t.map_seq, MappedFile::sequences, firstseqno, lastseqno);
+  map_region(t.database, t.map_seq, MappedFile::sequences, firstseqno, lastseqno);
 }
 
 auto db_mapheaders(db_thread_s const & t, long firstseqno, long lastseqno) -> void
 {
-  map_region(t.map_hdr, MappedFile::headers, firstseqno, lastseqno);
+  map_region(t.database, t.map_hdr, MappedFile::headers, firstseqno, lastseqno);
 }
 
 namespace {
@@ -1248,7 +1262,7 @@ auto packed_nt_length(char const * const address, long const aoff) -> long
 auto db_getsequence_ntlength(db_thread_s const & t, long const seqno) -> long
 {
   long s = 0;
-  auto const & v = db_main.volumes.find(seqno, s);
+  auto const & v = t.database.volumes.find(seqno, s);
 
   long const offset1 = v.offset_entry(v.offset_xsq, s);
   long const offset3 = v.offset_entry(v.offset_amb, s);
@@ -1264,14 +1278,14 @@ auto db_getsequence(db_thread_s & t, long seqno, StrandFrame const where,
   //  printf("db_getsequence called with seqno %ld.\n", seqno);
 
   long s = 0;
-  auto * const v = & db_main.volumes.find(seqno, s);
+  auto * const v = & t.database.volumes.find(seqno, s);
 
   long const offset1 = v->offset_entry(v->offset_xsq, s);
   long const offset2 = v->offset_entry(v->offset_xsq, s + 1);
   long const length = offset2 - offset1;
   auto * address = std::next(t.map_seq.region.data(), offset1 - t.map_seq.map_offset);
 
-  if ((db_main.symtype==SymbolType::blastn)||(db_main.symtype==SymbolType::tblastn)||(db_main.symtype==SymbolType::tblastx))
+  if ((t.database.symtype==SymbolType::blastn)||(t.database.symtype==SymbolType::tblastn)||(t.database.symtype==SymbolType::tblastx))
   {
     /* decompress nucleotide sequence */
 
@@ -1367,7 +1381,7 @@ auto db_getsequence(db_thread_s & t, long seqno, StrandFrame const where,
       }
     }
     
-    if (db_main.symtype == SymbolType::blastn)
+    if (t.database.symtype == SymbolType::blastn)
     {
       if (strand != 0)
       {
@@ -1396,7 +1410,7 @@ auto db_getsequence(db_thread_s & t, long seqno, StrandFrame const where,
 	return View<char>{nt, static_cast<std::size_t>(nt_length)};
       }
     }
-    else if (((db_main.symtype == SymbolType::tblastn) || (db_main.symtype == SymbolType::tblastx)) and
+    else if (((t.database.symtype == SymbolType::tblastn) || (t.database.symtype == SymbolType::tblastx)) and
              (frame != untranslated_frame))
     {
       /* translation */
@@ -1410,7 +1424,7 @@ auto db_getsequence(db_thread_s & t, long seqno, StrandFrame const where,
       auto * const xx = xxbuffer.data();
       
       translate_codons(View<char>(nt, static_cast<std::size_t>(nt_length)), {strand, frame},
-                       db_main.translation, make_span(xxbuffer));
+                       t.database.translation, make_span(xxbuffer));
 
       /* deallocate ntbuffer if big */
       
@@ -1439,7 +1453,7 @@ auto db_getsequence(db_thread_s & t, long seqno, StrandFrame const where,
 auto db_getheader(db_thread_s const & t, long seqno) -> View<char>
 {
   long s = 0;
-  auto const * const v = & db_main.volumes.find(seqno, s);
+  auto const * const v = & t.database.volumes.find(seqno, s);
 
   long const offset1 = v->offset_entry(v->offset_xhr, s);
   long const offset2 = v->offset_entry(v->offset_xhr, s + 1);
@@ -1452,14 +1466,14 @@ auto db_parse_header(db_thread_s const & t, View<char> const header,
 		     long const show_gis) -> std::vector<std::string>
 {
   return parse_getdeflines(*t.parser, header,
-			   db_main.memb_bit, db_main.taxids, show_gis);
+			   t.database.memb_bit, t.database.taxids, show_gis);
 }
 
 auto db_showheader(db_thread_s const & t, View<char> const header,
 		   HeaderLayout const & layout) -> void
 {
   parse_header(*t.parser, header,
-	       db_main.memb_bit, db_main.taxids, layout);
+	       t.database.memb_bit, t.database.taxids, layout);
 }
 
 namespace {
@@ -1471,18 +1485,18 @@ auto db_print_seq(db_thread_s & t, long seqno, StrandFrame const where) -> void
 
   // databases of translated searches are dumped as nucleotides,
   // not translated (KI-24)
-  if ((db_main.symtype == SymbolType::tblastn) || (db_main.symtype == SymbolType::tblastx))
+  if ((t.database.symtype == SymbolType::tblastn) || (t.database.symtype == SymbolType::tblastx))
   {
     frame = untranslated_frame;
   }
 
   auto const sequence = db_getsequence(t, seqno, {strand, frame}, 0);
 
-  if ((db_main.symtype == SymbolType::blastp) || (db_main.symtype == SymbolType::blastx))
+  if ((t.database.symtype == SymbolType::blastp) || (t.database.symtype == SymbolType::blastx))
   {
     db_print_seq_map(sequence, sym_ncbi_aa);
   }
-  else if ((db_main.symtype == SymbolType::blastn) || (db_main.symtype == SymbolType::tblastn) || (db_main.symtype == SymbolType::tblastx))
+  else if ((t.database.symtype == SymbolType::blastn) || (t.database.symtype == SymbolType::tblastn) || (t.database.symtype == SymbolType::tblastx))
   {
     db_print_seq_map(sequence, sym_ncbi_nt16u);
   }
@@ -1494,19 +1508,19 @@ auto db_print_seq(db_thread_s & t, long seqno, StrandFrame const where) -> void
 
 auto db_check_taxid_seqno(db_thread_s & t, long seqno) -> long
 {
-  return parse_getdeflinecount(*t.parser, db_getheader(t, seqno), db_main.memb_bit, db_main.taxids);
+  return parse_getdeflinecount(*t.parser, db_getheader(t, seqno), t.database.memb_bit, t.database.taxids);
 }
 
 }  // anonymous namespace
 
 auto db_check_inclusion(db_thread_s & t, long seqno) -> long
 {
-  if ((db_main.memb_bit != 0) && (db_check_msk(seqno) == 0))
+  if ((t.database.memb_bit != 0) && (db_check_msk(t.database, seqno) == 0))
   {
     return 0;
   }
   
-  if (db_main.taxids.is_active())
+  if (t.database.taxids.is_active())
   {
     auto const ok = db_check_taxid_seqno(t, seqno);
     return ok;

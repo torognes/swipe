@@ -173,9 +173,9 @@ auto clock_stop(Parameters const & parameters, DatabaseSummary const & summary,
 
 
 auto work(Parameters const & parameters, ScoreMatrices const & matrices,
-          long const queryno) -> void
+          Database const & database, long const queryno) -> void
 {
-  auto const & summary = db_summary();
+  auto const & summary = db_summary(database);
   args_show(parameters, summary);
   auto const results = hits_init(parameters, summary);
 
@@ -197,7 +197,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices,
 
   clock_start(run.ti);
   
-  run_threads(parameters, matrices, std::move(search_plan), *results, run);
+  run_threads(parameters, matrices, database, std::move(search_plan), *results, run);
  
   if (parameters.view == OutputFormat::plain)
   {
@@ -211,12 +211,12 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices,
   //  if (view == 0)
   //    clock_start(&ti);
 
-  align_threads(parameters, matrices, *results);
+  align_threads(parameters, matrices, database, *results);
   
   //  if (view == 0)
   //    clock_stop(&ti);
 
-  hits_show(parameters, matrices.score_63, *results, run);
+  hits_show(parameters, matrices.score_63, database, *results, run);
 }
 
 }  // anonymous namespace
@@ -228,13 +228,14 @@ auto main(int argc, char**argv) -> int
 
   auto const parameters = args_init(argc, argv);
 
-  db_open(parameters);
+  // the database of the search (one per run)
+  auto const database = db_open(parameters);
   
 
   if(parameters.dump != 0)
   {
-    auto const t = db_thread_create();
-    long const seqcount = db_summary().seqcount;
+    auto const t = db_thread_create(*database);
+    long const seqcount = db_summary(*database).seqcount;
     for (long i = 0; i < seqcount; i++)
     {
       db_show_fasta(*t, i, {0, 0}, parameters.dump - 1);
@@ -256,7 +257,7 @@ auto main(int argc, char**argv) -> int
     while (query_read() != 0)
     {
       
-      work(parameters, matrices, queryno);
+      work(parameters, matrices, *database, queryno);
       
       queryno++;
     }
@@ -267,8 +268,6 @@ auto main(int argc, char**argv) -> int
     
     query_exit();
   }
-  
-  db_close();
 
   /* A write error (full disk, quota, broken pipe) is often deferred by
      stdio until the buffer is flushed, so check fflush and the error

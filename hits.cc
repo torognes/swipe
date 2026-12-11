@@ -2762,7 +2762,8 @@ auto hits_keep_best(Parameters const & parameters, QueryResults & results) -> vo
 }
 
 auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
-               QueryResults const & results, SearchRun const & run) -> void
+               Database const & database, QueryResults const & results,
+               SearchRun const & run) -> void
 {
   auto const & hit_list = results.hits;
   OutputFormat const view = parameters.view;
@@ -2773,7 +2774,7 @@ auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
   ShownHits const shown {std::min(count, hit_list.descriptions),
                          std::min(count, hit_list.alignments)};
 
-  auto const t = db_thread_create();
+  auto const t = db_thread_create(database);
 
   if(view == OutputFormat::plain)
   {
@@ -2795,7 +2796,7 @@ auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
   }
   else if (view==OutputFormat::paralign_xml)
   {
-    hits_show_xml_paralign(parameters, scores, results, run, db_summary(), shown, *t);
+    hits_show_xml_paralign(parameters, scores, results, run, db_summary(database), shown, *t);
   }
 }
 
