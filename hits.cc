@@ -669,22 +669,22 @@ auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
   auto const & query = results.query;
   struct hits_entry * h = &hit_entry(hit_list, i);
 
-  blastdb::mapheaders(t, h->seqno, h->seqno);
+  blastdb::mapheaders(*t.headers, h->seqno, h->seqno);
 
-  auto const header = blastdb::getheader(t, h->seqno);
+  auto const header = blastdb::getheader(*t.headers, h->seqno);
   h->header_address.assign(header.begin(), header.end());
 
   // the sequence length is needed for every hit shown (-m 7 <len>,
   // KI-37), the sequence itself only for hits with an alignment
-  blastdb::mapsequences(t, h->seqno, h->seqno);
+  blastdb::mapsequences(*t.sequences, h->seqno, h->seqno);
 
-  View<char> const sequence = blastdb::getsequence(t, h->seqno, {h->dstrand, h->dframe}, 0);
+  View<char> const sequence = blastdb::getsequence(*t.sequences, h->seqno, {h->dstrand, h->dframe}, 0);
   h->dlen = static_cast<long>(sequence.size());
   // the nucleotide length of a translated database sequence (0 for
   // the other search types, as before)
   bool const translated = (parameters.symtype == SymbolType::tblastn) or
     (parameters.symtype == SymbolType::tblastx);
-  h->dlennt = translated ? blastdb::getsequence_ntlength(t, h->seqno) : 0;
+  h->dlennt = translated ? blastdb::getsequence_ntlength(*t.sequences, h->seqno) : 0;
 
   if (i < hit_list.alignments)
   {
@@ -1408,7 +1408,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 			    SearchRun const & run,
 			    DatabaseSummary const & summary,
 			    ShownHits const & shown,
-			    blastdb::Reader & t) -> void
+			    blastdb::HeaderReader & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
@@ -1942,7 +1942,7 @@ auto hits_show_xml(Parameters const & parameters,
 		   ScoreMatrix63 const & scores,
 		   QueryResults const & results,
 		   ShownHits const & shown,
-		   blastdb::Reader & t) -> void
+		   blastdb::HeaderReader & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & query = results.query;
@@ -2230,7 +2230,7 @@ auto hits_show_xml_blast(Parameters const & parameters,
                          QueryResults const & results,
                          SearchRun const & run,
                          ShownHits const & shown,
-                         blastdb::Reader & t) -> void
+                         blastdb::HeaderReader & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
@@ -2385,7 +2385,7 @@ auto hits_show_tsv(Parameters const & parameters,
 		   QueryResults const & results,
 		   ShownHits const & shown,
 		   TabularComments const comments,
-		   blastdb::Reader & t) -> void
+		   blastdb::HeaderReader & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
@@ -2460,7 +2460,7 @@ auto hits_show_plain(Parameters const & parameters,
 		     ScoreMatrix63 const & scores,
 		     QueryResults const & results,
 		     ShownHits const & shown,
-		     blastdb::Reader & t) -> void
+		     blastdb::HeaderReader & t) -> void
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
@@ -2785,7 +2785,7 @@ auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
   ShownHits const shown {std::min(count, hit_list.descriptions),
                          std::min(count, hit_list.alignments)};
 
-  auto const t = blastdb::make_reader(database);
+  auto const t = blastdb::make_header_reader(database);
 
   if(view == OutputFormat::plain)
   {

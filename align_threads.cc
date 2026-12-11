@@ -70,7 +70,7 @@ auto align_init(Parameters const & parameters, AlignWork const & work,
   data.dbt = blastdb::make_reader(work.database);
 
   std::generate(std::begin(data.dbta), std::end(data.dbta),
-                [&work]() -> blastdb::ReaderPtr { return blastdb::make_reader(work.database); });
+                [&work]() -> blastdb::SequenceReaderPtr { return blastdb::make_sequence_reader(work.database); });
 
   data.dprofile.resize(profile_bytes);
   // a symbol's row in the score profile of search16s(): 1 database
@@ -244,7 +244,7 @@ auto align_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 
   for (auto const hitno : chunk_hits)
   {
-    hits_align(parameters, matrices.score_63, work.results, *data.dbt, hitno);
+    hits_align(parameters, matrices.score_63, work.results, data.dbt, hitno);
   }
 }
 
@@ -256,7 +256,7 @@ auto align_done(search_data & data) -> void
     db_thread.reset();
   }
 
-  data.dbt.reset();
+  data.dbt = blastdb::Reader();
 }
 
 

@@ -326,16 +326,37 @@ struct SearchRun
 
 namespace blastdb {
 
-// the state of a thread reading the database (database.cc: its maps of
-// the files, header parser and sequence buffers), owned by a ReaderPtr
-struct Reader;
+// what a thread needs to read the sequences of the database
+// (database.cc: its window over the sequence file, and the buffers of
+// the sequences it decodes, one per channel of the kernels), owned by
+// a SequenceReaderPtr
+struct SequenceReader;
 
-struct ReaderDelete
+struct SequenceReaderDelete
 {
-  auto operator()(Reader * thread) const noexcept -> void;
+  auto operator()(SequenceReader * reader) const noexcept -> void;
 };
 
-using ReaderPtr = std::unique_ptr<Reader, ReaderDelete>;
+using SequenceReaderPtr = std::unique_ptr<SequenceReader, SequenceReaderDelete>;
+
+// what a thread needs to read the headers of the database
+// (database.cc: its window over the header file, and its header
+// parser), owned by a HeaderReaderPtr
+struct HeaderReader;
+
+struct HeaderReaderDelete
+{
+  auto operator()(HeaderReader * reader) const noexcept -> void;
+};
+
+using HeaderReaderPtr = std::unique_ptr<HeaderReader, HeaderReaderDelete>;
+
+// a thread reading both
+struct Reader
+{
+  SequenceReaderPtr sequences;
+  HeaderReaderPtr headers;
+};
 
 }  // namespace blastdb
 
@@ -504,21 +525,23 @@ namespace blastdb {
 auto open(Parameters const & parameters) -> DatabasePtr;
 auto summary(Database const & database) -> DatabaseSummary const &;
 
-auto make_reader(Database const & database) -> ReaderPtr;
+auto make_sequence_reader(Database const & database) -> SequenceReaderPtr;
+auto make_header_reader(Database const & database) -> HeaderReaderPtr;
+auto make_reader(Database const & database) -> Reader;
 
-auto parse_header(Reader & t, View<char> header,
+auto parse_header(HeaderReader & t, View<char> header,
                   long show_gis) -> std::vector<std::string>;
 
-auto showheader(Reader & t, View<char> header,
+auto showheader(HeaderReader & t, View<char> header,
                 HeaderLayout const & layout) -> void;
 
 auto show_fasta(Reader & t, long seqno,
                 StrandFrame where, long split) -> void;
 
-auto check_inclusion(Reader & t, long seqno) -> long;
+auto check_inclusion(HeaderReader & t, long seqno) -> long;
 
-auto mapsequences(Reader & t, long firstseqno, long lastseqno) -> void;
-auto mapheaders(Reader & t, long firstseqno, long lastseqno) -> void;
+auto mapsequences(SequenceReader & t, long firstseqno, long lastseqno) -> void;
+auto mapheaders(HeaderReader & t, long firstseqno, long lastseqno) -> void;
 
 }  // namespace blastdb
 
@@ -581,13 +604,13 @@ namespace blastdb {
 
 // the residues of a sequence (GitHub #27: without the separator that
 // follows it)
-auto getsequence(Reader & t, long seqno, StrandFrame where,
+auto getsequence(SequenceReader & t, long seqno, StrandFrame where,
                  std::size_t c) -> View<char>;
 // the length in nucleotides of a sequence of a nucleotide database
 // (blastn, tblastn, tblastx), mapped by blastdb::mapsequences()
-auto getsequence_ntlength(Reader const & t, long seqno) -> long;
+auto getsequence_ntlength(SequenceReader const & t, long seqno) -> long;
 // the header of a sequence, as stored: binary ASN.1 (a Blast-def-line-set)
-auto getheader(Reader const & t, long seqno) -> View<char>;
+auto getheader(HeaderReader const & t, long seqno) -> View<char>;
 
 }  // namespace blastdb
 

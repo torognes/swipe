@@ -162,7 +162,7 @@ auto search_init(Parameters const & parameters, SearchWork const & work,
 
 auto search_done(search_data & data) -> void
 {
-  data.dbt.reset();
+  data.dbt = blastdb::Reader();
 }
 
 auto search_getwork(SearchWork & work, long * first, long * last) -> int
@@ -219,13 +219,13 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 
   if (parameters.taxidfilename != nullptr)
   {
-    blastdb::mapheaders(*data.dbt, data.seqfirst, data.seqlast);
+    blastdb::mapheaders(*data.dbt.headers, data.seqfirst, data.seqlast);
   }
 
   data.start_count = 0;
   for(long seqno = data.seqfirst; seqno <= data.seqlast; seqno++)
   {
-    if (blastdb::check_inclusion(*data.dbt, seqno) != 0)
+    if (blastdb::check_inclusion(*data.dbt.headers, seqno) != 0)
     {
       if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
       {
@@ -254,7 +254,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
   
   // fprintf(out, "Mapping seqnos %ld to %ld\n", s1, s2);
 
-  blastdb::mapsequences(*data.dbt, s1, s2);
+  blastdb::mapsequences(*data.dbt.sequences, s1, s2);
 
   for (long qstrand = data.qstrand1; qstrand <= data.qstrand2; qstrand++)
   {
@@ -286,7 +286,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 			 matrices,
 			 data.dprofile.data(),
 			 data.hearray.data(),
-			 *data.dbt,
+			 *data.dbt.sequences,
 			 static_cast<long>(data.in_count),
 			 data.in_list.data(),
 			 data.scores.data(),
@@ -331,7 +331,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 			  matrices,
 			  buffer_as<WORD>(data.dprofile),
 			  buffer_as<WORD>(data.hearray),
-			  *data.dbt,
+			  *data.dbt.sequences,
 			  static_cast<long>(data.in_count),
 			  data.in_list.data(),
 			  data.scores.data(),
@@ -372,7 +372,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 	{
 	  auto const entry = unpack_entry(seqnosf);
       
-	  auto const sequence = blastdb::getsequence(*data.dbt, entry.seqno, entry.where, 0);
+	  auto const sequence = blastdb::getsequence(*data.dbt.sequences, entry.seqno, entry.where, 0);
 	  auto const * dbegin = sequence.begin();
 	  auto const * dend = sequence.end();
       

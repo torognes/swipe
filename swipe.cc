@@ -234,11 +234,11 @@ auto main(int argc, char**argv) -> int
 
   if(parameters.dump != 0)
   {
-    auto const t = blastdb::make_reader(*database);
+    auto t = blastdb::make_reader(*database);
     long const seqcount = blastdb::summary(*database).seqcount;
     for (long i = 0; i < seqcount; i++)
     {
-      blastdb::show_fasta(*t, i, {0, 0}, parameters.dump - 1);
+      blastdb::show_fasta(t, i, {0, 0}, parameters.dump - 1);
     }
   }
   else
