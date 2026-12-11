@@ -26,6 +26,7 @@
 #include "swipe.h"
 #include "arch/cpu_features.h"  // cpu_features_show
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
+#include <algorithm>  // std::find_if
 #include <array>
 #include <cassert>
 #include <cerrno>  // errno, ERANGE
@@ -33,7 +34,7 @@
 #include <cstddef>  // std::size_t
 #include <cstdint>  // std::int64_t
 #include <cstdlib>  // std::strtol, std::strtod
-#include <cstring>  // std::strlen
+#include <cstring>  // std::strcmp, std::strlen
 #include <limits>
 #include <string>
 #include <getopt.h>  // getopt_long, struct option, optarg, opterr (GNU)
@@ -299,6 +300,34 @@ auto parse_double(char const * const text, char const * const message) -> double
   return value;
 }
 
+// the program of -p: a name, else its number (0 to 5)
+auto parse_program(char const * const text) -> SymbolType
+{
+  struct Program
+  {
+    char const * name;
+    SymbolType symtype;
+  };
+  static std::array<Program, 6> const programs {{
+      { "blastn", SymbolType::blastn },
+      { "blastp", SymbolType::blastp },
+      { "blastx", SymbolType::blastx },
+      { "tblastn", SymbolType::tblastn },
+      { "tblastx", SymbolType::tblastx },
+      { "sound", SymbolType::sound },
+  }};
+  auto const found = std::find_if(programs.begin(), programs.end(),
+                                  [text](Program const & program) -> bool {
+                                    return std::strcmp(text, program.name) == 0;
+                                  });
+  if (found != programs.end())
+  {
+    return found->symtype;
+  }
+  return static_cast<SymbolType>(parse_long(text, "Illegal symbol type."));
+}
+
+
 // the effective database size accepts the real notation of blastall's
 // -z (e.g. 7.06e+06, GitHub #9), but must be a non-negative integer
 auto parse_dbsize(char const * const text) -> std::int64_t
@@ -511,34 +540,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	  
 	case 'p':
 	  /* symtype */
-	  if (strcmp(optarg, "blastn") == 0)
-	  {
-	    parameters.symtype = SymbolType::blastn;
-	  }
-	  else if (strcmp(optarg, "blastp") == 0)
-	  {
-	    parameters.symtype = SymbolType::blastp;
-	  }
-	  else if (strcmp(optarg, "blastx") == 0)
-	  {
-	    parameters.symtype = SymbolType::blastx;
-	  }
-	  else if (strcmp(optarg, "tblastn") == 0)
-	  {
-	    parameters.symtype = SymbolType::tblastn;
-	  }
-	  else if (strcmp(optarg, "tblastx") == 0)
-	  {
-	    parameters.symtype = SymbolType::tblastx;
-	  }
-	  else if (strcmp(optarg, "sound") == 0)
-	  {
-	    parameters.symtype = SymbolType::sound;
-	  }
-	  else
-	  {
-	    parameters.symtype = static_cast<SymbolType>(parse_long(optarg, "Illegal symbol type."));
-	  }
+	  parameters.symtype = parse_program(optarg);
 	  break;
 	  
 	case 'q':

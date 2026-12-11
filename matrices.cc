@@ -24,7 +24,7 @@
 */
 
 #include "swipe.h"
-#include <algorithm>  // std::min, std::max, std::minmax_element
+#include <algorithm>  // std::find_if, std::min, std::max, std::minmax_element
 #include <array>
 #include <cassert>
 #include <cctype>  // std::isspace
@@ -522,6 +522,33 @@ auto score_matrix_read_string(Parameters const & parameters, char const * matrix
 }
 
 
+// the text of the built-in matrix of this name (case ignored), or
+// nullptr: the name is then a file name
+auto builtin_matrix(char const * const name) -> char const *
+{
+  struct BuiltinMatrix
+  {
+    char const * name;
+    char const * text;
+  };
+  static std::array<BuiltinMatrix, 9> const builtins {{
+      { "blosum45", mat_blosum45 },
+      { "blosum50", mat_blosum50 },
+      { "blosum62", mat_blosum62 },
+      { "blosum80", mat_blosum80 },
+      { "blosum90", mat_blosum90 },
+      { "pam30", mat_pam30 },
+      { "pam70", mat_pam70 },
+      { "pam250", mat_pam250 },
+      { "identity_5_1", mat_identity_5_1 },
+  }};
+  auto const found = std::find_if(builtins.begin(), builtins.end(),
+                                  [name](BuiltinMatrix const & matrix) -> bool {
+                                    return strcasecmp(name, matrix.name) == 0;
+                                  });
+  return (found == builtins.end()) ? nullptr : found->text;
+}
+
 auto score_matrix_read(Parameters const & parameters) -> ScoreMatrices
 {
   ScoreMatrices matrices;
@@ -538,45 +565,18 @@ auto score_matrix_read(Parameters const & parameters) -> ScoreMatrices
       }
     }
   }
-  else if (strcasecmp(parameters.matrixname, "blosum45") == 0)
-  {
-    score_matrix_read_string(parameters, mat_blosum45, matrices.score_63);
-  }
-  else if (strcasecmp(parameters.matrixname, "blosum50") == 0)
-  {
-    score_matrix_read_string(parameters, mat_blosum50, matrices.score_63);
-  }
-  else if (strcasecmp(parameters.matrixname, "blosum62") == 0)
-  {
-    score_matrix_read_string(parameters, mat_blosum62, matrices.score_63);
-  }
-  else if (strcasecmp(parameters.matrixname, "blosum80") == 0)
-  {
-    score_matrix_read_string(parameters, mat_blosum80, matrices.score_63);
-  }
-  else if (strcasecmp(parameters.matrixname, "blosum90") == 0)
-  {
-    score_matrix_read_string(parameters, mat_blosum90, matrices.score_63);
-  }
-  else if (strcasecmp(parameters.matrixname, "pam30") == 0)
-  {
-    score_matrix_read_string(parameters, mat_pam30, matrices.score_63);
-  }
-  else if (strcasecmp(parameters.matrixname, "pam70") == 0)
-  {
-    score_matrix_read_string(parameters, mat_pam70, matrices.score_63);
-  }
-  else if (strcasecmp(parameters.matrixname, "pam250") == 0)
-  {
-    score_matrix_read_string(parameters, mat_pam250, matrices.score_63);
-  }
-  else if (strcasecmp(parameters.matrixname, "identity_5_1") == 0)
-  {
-    score_matrix_read_string(parameters, mat_identity_5_1, matrices.score_63);
-  }
   else
   {
-    score_matrix_read_file(parameters, parameters.matrixname, matrices.score_63);
+    // the built-in matrices, by name (case ignored), else a file
+    auto const builtin = builtin_matrix(parameters.matrixname);
+    if (builtin != nullptr)
+    {
+      score_matrix_read_string(parameters, builtin, matrices.score_63);
+    }
+    else
+    {
+      score_matrix_read_file(parameters, parameters.matrixname, matrices.score_63);
+    }
   }
 
   // the highest and lowest scores start from -100 and 100 (so hi is at
