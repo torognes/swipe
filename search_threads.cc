@@ -29,44 +29,39 @@
 #include <cassert>
 #include <cmath>  // std::floor, std::sqrt
 #include <cstddef>  // std::ptrdiff_t, std::size_t
-#include <functional>  // std::cref
+#include <functional>  // std::cref, std::ref
 #include <iterator>  // std::distance, std::next
 #include <limits>
 #include <mutex>  // std::mutex, std::lock_guard
 #include <thread>
-#include <utility>  // std::swap
+#include <utility>  // std::move, std::swap
 #include <vector>
 
 // anonymous namespace: limit visibility and usage to this translation unit
 namespace {
 
-// the distribution of the database sequences among the search threads:
-// chunks of each volume, handed out by search_getwork() under the mutex
-struct SearchWork
+// the state shared by the search threads of a query, local to
+// run_threads(): the distribution of the database sequences (the plan
+// of prepare_search()) and the mutexes
+struct SearchWork : SearchPlan
 {
+  explicit SearchWork(SearchPlan plan) : SearchPlan(std::move(plan)) {}
   std::mutex mutex;
   std::mutex count_mutex;  // for run.compute7 (swipe.cc)
-  long maxchunksize = 0;  // the largest chunk: the size of the lists
-  std::size_t kernel_bytes = 0;  // the vectors of the query's kernels
-  std::size_t volnext = 0;  // the next volume with chunks left
-  long seqnext = 0;  // the first sequence of the next chunk
-  Buffer<long> volchunks;  // the chunks left in each volume
-  Buffer<long> volseqs;  // the sequences left in each volume
 };
-
-SearchWork search_work;
 
 // the database residues of a block of search7() and search16(): a
 // symbol's row in their score profile is one vector per residue
 constexpr std::size_t search_block_residues = 4;
 
-auto search_init(Parameters const & parameters, search_data & data) -> void
+auto search_init(Parameters const & parameters, SearchWork const & work,
+                 search_data & data) -> void
 {
   data.dbt = db_thread_create();
   // the 7-bit and the 16-bit kernels share the profile buffer and the
   // query tables: 4 database residues x 16 bytes of lanes per row (32
   // bytes with AVX2)
-  auto const kernel_bytes = search_work.kernel_bytes;
+  auto const kernel_bytes = work.kernel_bytes;
   auto const profile_row_bytes = search_block_residues * kernel_bytes;
   data.dprofile.resize(score_matrix_width * profile_row_bytes);
   long const hearraylen = query_tables_init(parameters, data,
@@ -81,7 +76,7 @@ auto search_init(Parameters const & parameters, search_data & data) -> void
   data.hearray.resize(static_cast<std::size_t>(std::max(hearraylen, 1L)) *
                       hearray_row_bytes_of(kernel_bytes));
 
-  auto listsize = static_cast<std::size_t>(search_work.maxchunksize);
+  auto listsize = static_cast<std::size_t>(work.maxchunksize);
   if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
   {
     listsize *= frame_count;  // the database frames
@@ -162,29 +157,29 @@ auto search_done(search_data & data) -> void
   data.dbt.reset();
 }
 
-auto search_getwork(long * first, long * last) -> int
+auto search_getwork(SearchWork & work, long * first, long * last) -> int
 {
   int status = 0;
   auto const volcount = static_cast<std::size_t>(db_getvolumecount());
   
-  std::lock_guard<std::mutex> const lock(search_work.mutex);
-  if (search_work.volnext < volcount)
+  std::lock_guard<std::mutex> const lock(work.mutex);
+  if (work.volnext < volcount)
   {
-    long const seqcount = search_work.volseqs[search_work.volnext];
-    long const chunks = search_work.volchunks[search_work.volnext];
+    long const seqcount = work.volseqs[work.volnext];
+    long const chunks = work.volchunks[work.volnext];
     long const chunksize = ((seqcount+chunks-1) / chunks);
 
-    * first = search_work.seqnext;
-    * last = search_work.seqnext + chunksize - 1;
-    search_work.seqnext += chunksize;
+    * first = work.seqnext;
+    * last = work.seqnext + chunksize - 1;
+    work.seqnext += chunksize;
     status = 1;
 
     //    fprintf(out, "Processing sequences %d to %d (%d sequences) in volume %ld.\n", *first, *last, *last - * first + 1, volnext);
 
-    search_work.volseqs[search_work.volnext] -= chunksize;
-    search_work.volchunks[search_work.volnext]--;
+    work.volseqs[work.volnext] -= chunksize;
+    work.volchunks[work.volnext]--;
 
-    search_work.volnext = next_bin_with_chunks(make_view(search_work.volchunks).first(volcount), search_work.volnext);
+    work.volnext = next_bin_with_chunks(make_view(work.volchunks).first(volcount), work.volnext);
   }
   return status;
 }
@@ -202,7 +197,7 @@ auto reported_strands(SymbolType const symbol_type, HitStrands const & strands) 
 }
 
 auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
-                  search_data & data) -> void
+                  SearchWork & work, search_data & data) -> void
 {
   // the 7-bit engine uses signed bytes: gap penalties are clamped to
   // 127 (KI-11). This is exact: 7-bit scores are in [0, 127], so a
@@ -271,7 +266,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
       if (data.in_count > 0)
       {
 	{
-	  std::lock_guard<std::mutex> const lock(search_work.count_mutex);
+	  std::lock_guard<std::mutex> const lock(work.count_mutex);
 	  run.compute7 += static_cast<long>(data.in_count);
 	}
 	    
@@ -288,7 +283,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 			 data.in_list.data(),
 			 data.scores.data(),
 			 qlen,
-			 search_work.kernel_bytes);
+			 work.kernel_bytes);
 
 	data.out_count = 0;
     
@@ -334,7 +329,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 			  data.scores.data(),
 			  data.bestpos.data(),
 			  static_cast<int>(qlen),
-			  search_work.kernel_bytes);
+			  work.kernel_bytes);
     
 	data.out_count = 0;
     
@@ -403,14 +398,15 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 }
 
 
-auto worker(Parameters const & parameters, ScoreMatrices const & matrices) -> void
+auto worker(Parameters const & parameters, ScoreMatrices const & matrices,
+            SearchWork & work) -> void
 {
   struct search_data sd;
-  search_init(parameters, sd);
+  search_init(parameters, work, sd);
 
-  while (search_getwork(&sd.seqfirst, &sd.seqlast) != 0)
+  while (search_getwork(work, &sd.seqfirst, &sd.seqlast) != 0)
   {
-    search_chunk(parameters, matrices, sd);
+    search_chunk(parameters, matrices, work, sd);
   }
 
   search_done(sd);
@@ -578,34 +574,39 @@ auto query_tables_init(Parameters const & parameters,
   return hearraylen;
 }
 
-auto prepare_search(Parameters const & parameters) -> void
+auto prepare_search(Parameters const & parameters) -> SearchPlan
 {
-  search_work.kernel_bytes = kernel_vector_bytes(longest_query_frame(parameters), parameters.threads);
-  search_work.volnext = 0;
-  search_work.seqnext = 0;
+  SearchPlan plan;
+  plan.kernel_bytes = kernel_vector_bytes(longest_query_frame(parameters), parameters.threads);
+  plan.volnext = 0;
+  plan.seqnext = 0;
 
   auto const volcount = static_cast<std::size_t>(db_getvolumecount());
-  search_work.volseqs.resize(volcount);
-  search_work.volchunks.resize(volcount);
+  plan.volseqs.resize(volcount);
+  plan.volchunks.resize(volcount);
   for (std::size_t v = 0; v < volcount; v++)
   {
-    search_work.volseqs[v] = db_getseqcount_volume(static_cast<long>(v));
+    plan.volseqs[v] = db_getseqcount_volume(static_cast<long>(v));
   }
 
-  search_work.maxchunksize = calc_chunks(make_view(search_work.volseqs),
-                                         search_work.volchunks.data(),
-                                         {parameters.threads, static_cast<long>(search_work.kernel_bytes / sizeof(BYTE))});
+  plan.maxchunksize = calc_chunks(make_view(plan.volseqs),
+                                  plan.volchunks.data(),
+                                  {parameters.threads, static_cast<long>(plan.kernel_bytes / sizeof(BYTE))});
 
-  search_work.volnext = next_bin_with_chunks(make_view(search_work.volchunks).first(volcount), search_work.volnext);
+  plan.volnext = next_bin_with_chunks(make_view(plan.volchunks).first(volcount), plan.volnext);
+
+  return plan;
 }
 
-auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices) -> void
+auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices,
+                 SearchPlan plan) -> void
 {
+  SearchWork work(std::move(plan));
   std::vector<std::thread> workers;
   workers.reserve(static_cast<std::size_t>(parameters.threads));
   for (long t = 0; t < parameters.threads; t++)
   {
-    workers.emplace_back(worker, std::cref(parameters), std::cref(matrices));
+    workers.emplace_back(worker, std::cref(parameters), std::cref(matrices), std::ref(work));
   }
   for (auto & worker_thread : workers)
   {

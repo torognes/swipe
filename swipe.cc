@@ -32,6 +32,7 @@
 #include <cstdio>  // std::fclose, std::ferror, std::fflush
 #include <cstdlib>  // exit, posix_memalign
 #include <string>  // std::string (fatal)
+#include <utility>  // std::move
 
 
 // the version number is read from the file VERSION by the Makefile
@@ -181,7 +182,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices) -> void
 
   //  totalhits = 0;
 
-  prepare_search(parameters);
+  auto search_plan = prepare_search(parameters);
 
   if (parameters.view==OutputFormat::plain)
   {
@@ -191,7 +192,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices) -> void
 
   clock_start(run.ti);
   
-  run_threads(parameters, matrices);
+  run_threads(parameters, matrices, std::move(search_plan));
  
   if (parameters.view == OutputFormat::plain)
   {

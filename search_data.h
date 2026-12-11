@@ -122,9 +122,23 @@ auto query_tables_init(Parameters const & parameters,
 // longest query length of query_tables_init())
 auto longest_query_frame(Parameters const & parameters) -> long;
 
+// the distribution of the database sequences among the search threads:
+// chunks of each volume, handed out by search_getwork() under the mutex
+// (search_threads.cc: SearchWork)
+struct SearchPlan
+{
+  long maxchunksize = 0;  // the largest chunk: the size of the lists
+  std::size_t kernel_bytes = 0;  // the vectors of the query's kernels
+  std::size_t volnext = 0;  // the next volume with chunks left
+  long seqnext = 0;  // the first sequence of the next chunk
+  Buffer<long> volchunks;  // the chunks left in each volume
+  Buffer<long> volseqs;  // the sequences left in each volume
+};
+
 // search_threads.cc: the search of a query by parameters.threads threads
-auto prepare_search(Parameters const & parameters) -> void;
-auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices) -> void;
+auto prepare_search(Parameters const & parameters) -> SearchPlan;
+auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices,
+                 SearchPlan plan) -> void;
 
 // align_threads.cc: the alignment of the hits of a query
 auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices) -> void;
