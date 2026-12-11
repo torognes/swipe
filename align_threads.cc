@@ -160,7 +160,8 @@ struct HitChunk
   long last;
 };
 
-auto align_chunk(Parameters const & parameters, search_data & data, HitChunk const chunk) -> void
+auto align_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
+                 search_data & data, HitChunk const chunk) -> void
 {
   long const hitfirst = chunk.first;
   long const hitlast = chunk.last;
@@ -203,7 +204,7 @@ auto align_chunk(Parameters const & parameters, search_data & data, HitChunk con
 	  search16s_dispatch(reinterpret_cast<WORD**>(qtable),
 			     static_cast<WORD>(parameters.gapopenextend),
 			     static_cast<WORD>(parameters.gapextend),
-			     score_matrices,
+			     matrices,
 			     buffer_as<WORD>(data.dprofile),
 			     buffer_as<WORD>(data.hearray),
 			     data.dbta.data(),
@@ -224,7 +225,7 @@ auto align_chunk(Parameters const & parameters, search_data & data, HitChunk con
 	  
 	    long const hitno = data.start_hits[i];
 
-	    if (data.scores[i] < score_matrices.limit_16)
+	    if (data.scores[i] < matrices.limit_16)
 	    {
 	      hits_enter_align_hint(hitno, bestq, pos);
 	    }
@@ -236,7 +237,7 @@ auto align_chunk(Parameters const & parameters, search_data & data, HitChunk con
 
   for (auto const hitno : chunk_hits)
   {
-    hits_align(parameters, *data.dbt, hitno);
+    hits_align(parameters, matrices.score_63, *data.dbt, hitno);
   }
 }
 
@@ -312,7 +313,7 @@ auto align_getwork(long * first, long * last) -> int
   return status;
 }
 
-auto align_worker(Parameters const & parameters) -> void
+auto align_worker(Parameters const & parameters, ScoreMatrices const & matrices) -> void
 {
   search_data sd;
   align_init(parameters, sd);
@@ -321,7 +322,7 @@ auto align_worker(Parameters const & parameters) -> void
   long j = 0;
   while (align_getwork(&i, &j) != 0)
   {
-    align_chunk(parameters, sd, {i, j});
+    align_chunk(parameters, matrices, sd, {i, j});
   }
 
   align_done(sd);
@@ -329,7 +330,7 @@ auto align_worker(Parameters const & parameters) -> void
 
 }  // anonymous namespace
 
-auto align_threads(Parameters const & parameters) -> void
+auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices) -> void
 {
   align_threads_init(parameters);
 
@@ -337,7 +338,7 @@ auto align_threads(Parameters const & parameters) -> void
   workers.reserve(static_cast<std::size_t>(parameters.threads));
   for (long t = 0; t < parameters.threads; t++)
   {
-    workers.emplace_back(align_worker, std::cref(parameters));
+    workers.emplace_back(align_worker, std::cref(parameters), std::cref(matrices));
   }
   for (auto & worker_thread : workers)
   {

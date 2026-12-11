@@ -341,8 +341,6 @@ auto query_exit() -> void;
 auto query_read() -> int;
 auto query_show() -> void;
 
-auto score_matrix_init(Parameters const & parameters) -> void;
-
 // the reverse complement of a nucleotide sequence, NUL-terminated, into
 // complement (at least sequence.size() + 1 bytes)
 auto reverse_complement(View<char> sequence, Span<char> complement) -> void;
@@ -537,7 +535,9 @@ struct ScoreMatrices
   long limit_16 = 0;  // SCORELIMIT_16
 };
 
-extern ScoreMatrices score_matrices;
+// the score matrices of the search (-M, or -r and -q for blastn), built
+// once by main()
+auto score_matrix_init(Parameters const & parameters) -> ScoreMatrices;
 
 // the residues of a sequence (GitHub #27: without the separator that
 // follows it)
@@ -563,10 +563,11 @@ auto hits_enter(long seqno, long score, HitStrands const & strands) -> void;
 auto hits_sort() -> Buffer<long>;
 auto hits_keep_best(Parameters const & parameters) -> void;
 auto hits_getcount() -> long;
-auto hits_align(Parameters const & parameters, db_thread_s & t, long i) -> void;
+auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores, db_thread_s & t,
+                long i) -> void;
 auto hits_show_begin(OutputFormat view) -> void;
 auto hits_show_end(OutputFormat view) -> void;
-auto hits_show(Parameters const & parameters) -> void;
+auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores) -> void;
 auto hits_empty() -> void;
 auto hits_exit() -> void;
 // a hit of the list: its database sequence, score, strands and frames

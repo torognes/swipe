@@ -142,9 +142,10 @@ auto hits_per_sequence(Parameters const & parameters) -> std::int64_t
 }
 
 // the score of an aligned pair of residues (symbol codes)
-auto pair_score(char const query_symbol, char const db_symbol) -> long
+auto pair_score(ScoreMatrix63 const & scores, char const query_symbol,
+                char const db_symbol) -> long
 {
-  return score_matrices.score_63[score_matrix_cell(static_cast<unsigned char>(query_symbol),
+  return scores[score_matrix_cell(static_cast<unsigned char>(query_symbol),
                                            static_cast<unsigned char>(db_symbol))];
 }
 
@@ -622,7 +623,8 @@ auto hits_exit() -> void
   hit_list.entries = Buffer<hits_entry>();
 }
 
-auto hits_align(Parameters const & parameters, db_thread_s & t, long i) -> void
+auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores, db_thread_s & t,
+                long i) -> void
 {
   struct hits_entry * h = &hit_entry(i);
 
@@ -667,7 +669,7 @@ auto hits_align(Parameters const & parameters, db_thread_s & t, long i) -> void
 
     auto const region = align(query_sequence.view(),
 			      make_view(h->dseq),
-			      score_matrices.score_63,
+			      scores,
 			      {parameters.gapopen, parameters.gapextend},
 			      {0, 0, h->align_q_end, h->align_d_end, h->score_align},
 			      h->alignment);
@@ -690,6 +692,7 @@ namespace {
 struct AlignedHit
 {
   SymbolType symtype = default_symtype;
+  ScoreMatrix63 const * scores = nullptr;  // the positives of the alignment
   char const * alignment = nullptr;
   char const * sym = nullptr;
   char const * q_seq = nullptr;
@@ -711,11 +714,13 @@ struct AlignedHit
   int poswidth = 1;
 };
 
-auto aligned_hit(Parameters const & parameters, long const i) -> AlignedHit
+auto aligned_hit(Parameters const & parameters, ScoreMatrix63 const & scores,
+                 long const i) -> AlignedHit
 {
   auto const & entry = hit_entry(i);
   AlignedHit hit;
   hit.symtype = parameters.symtype;
+  hit.scores = &scores;
   hit.alignment = entry.alignment.c_str();
   hit.q_align_start = entry.align_q_start;
   hit.d_align_start = entry.align_d_start;
@@ -874,7 +879,7 @@ auto AlignmentLines::putalignop(AlignmentOperation const & operation) -> void
       else
       {
 	a_line[line_pos] = (qs == ds) ? hit.sym[static_cast<int>(qs)] : 
-	  (pair_score(qs, ds) > 0 ? '+' : ' ');
+	  (pair_score(*hit.scores, qs, ds) > 0 ? '+' : ' ');
       }
       d_line[line_pos] = hit.sym[static_cast<int>(ds)];
       line_pos++;
@@ -1102,7 +1107,7 @@ auto whole_align(AlignedHit const & hit) -> WholeAlignment
 	  counts.identities++;
 	  counts.positives++;
 	}
-	else if (pair_score(qs, ds) > 0)
+	else if (pair_score(*hit.scores, qs, ds) > 0)
 	{
 	  aline += '+';
 	  counts.positives++;
@@ -1163,7 +1168,7 @@ auto count_align(AlignedHit const & hit) -> AlignmentCounts
 	  counts.identities++;
 	  counts.positives++;
 	}
-	else if (pair_score(qs, ds) > 0)
+	else if (pair_score(*hit.scores, qs, ds) > 0)
 	{
 	  counts.positives++;
 	}
@@ -1354,6 +1359,7 @@ struct ShownHits
 enum struct TabularComments : bool { without, with };
 
 auto hits_show_xml_paralign(Parameters const & parameters,
+			    ScoreMatrix63 const & scores,
 			    ShownHits const & shown,
 			    db_thread_s const & t) -> void
 {
@@ -1771,7 +1777,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 
     
         
-      auto const hit = aligned_hit(parameters, i);
+      auto const hit = aligned_hit(parameters, scores, i);
       auto const alignment = whole_align(hit);
       auto const & counts = alignment.counts;
 
@@ -1883,6 +1889,7 @@ auto show_description_xml(std::string const & description) -> void
 }
 
 auto hits_show_xml(Parameters const & parameters,
+		   ScoreMatrix63 const & scores,
 		   ShownHits const & shown,
 		   db_thread_s const & t) -> void
 {
@@ -1932,7 +1939,7 @@ auto hits_show_xml(Parameters const & parameters,
     {
 
         
-      auto const hit = aligned_hit(parameters, i);
+      auto const hit = aligned_hit(parameters, scores, i);
       auto const alignment = whole_align(hit);
 
       fprint(out, "      <alignment>");
@@ -1968,6 +1975,7 @@ auto hits_show_xml(Parameters const & parameters,
 }
 
 auto hits_show_tsv(Parameters const & parameters,
+		   ScoreMatrix63 const & scores,
 		   ShownHits const & shown,
 		   TabularComments const comments,
 		   db_thread_s const & t) -> void
@@ -2006,7 +2014,7 @@ auto hits_show_tsv(Parameters const & parameters,
     db_showheader(t, make_view(hit_entry(i).header_address), layout);
     
     
-    auto const hit = aligned_hit(parameters, i);
+    auto const hit = aligned_hit(parameters, scores, i);
     auto const counts = count_align(hit);
     
     auto const score = hit_entry(i).score;
@@ -2039,6 +2047,7 @@ auto hits_show_tsv(Parameters const & parameters,
 }
 
 auto hits_show_plain(Parameters const & parameters,
+		     ScoreMatrix63 const & scores,
 		     ShownHits const & shown,
 		     db_thread_s const & t) -> void
 {
@@ -2162,7 +2171,7 @@ auto hits_show_plain(Parameters const & parameters,
 	fprint(out, '\n');
 
 
-	auto const hit = aligned_hit(parameters, i);
+	auto const hit = aligned_hit(parameters, scores, i);
 	auto const counts = count_align(hit);
 	      
 	fprint(out, " Identities = ");
@@ -2335,7 +2344,7 @@ auto hits_keep_best(Parameters const & parameters) -> void
   fprint(stderr, " best scores are not shown (increase --num_descriptions and --num_alignments)\n");
 }
 
-auto hits_show(Parameters const & parameters) -> void
+auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores) -> void
 {
   OutputFormat const view = parameters.view;
 
@@ -2349,21 +2358,21 @@ auto hits_show(Parameters const & parameters) -> void
 
   if(view == OutputFormat::plain)
   {
-    hits_show_plain(parameters, shown, *t);
+    hits_show_plain(parameters, scores, shown, *t);
   }
   else if (view==OutputFormat::xml)
   {
-    hits_show_xml(parameters, shown, *t);
+    hits_show_xml(parameters, scores, shown, *t);
   }
   else if ((view==OutputFormat::tabular)||(view==OutputFormat::tabular_with_comments))
   {
     auto const comments = (view == OutputFormat::tabular_with_comments) ?
       TabularComments::with : TabularComments::without;
-    hits_show_tsv(parameters, shown, comments, *t);
+    hits_show_tsv(parameters, scores, shown, comments, *t);
   }
   else if (view==OutputFormat::paralign_xml)
   {
-    hits_show_xml_paralign(parameters, shown, *t);
+    hits_show_xml_paralign(parameters, scores, shown, *t);
   }
 }
 

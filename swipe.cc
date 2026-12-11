@@ -172,7 +172,7 @@ auto clock_stop(Parameters const & parameters, time_info & timing) -> void
 
 
 
-auto work(Parameters const & parameters) -> void
+auto work(Parameters const & parameters, ScoreMatrices const & matrices) -> void
 {
   args_show(parameters);
   hits_init(parameters);
@@ -191,7 +191,7 @@ auto work(Parameters const & parameters) -> void
 
   clock_start(run.ti);
   
-  run_threads(parameters);
+  run_threads(parameters, matrices);
  
   if (parameters.view == OutputFormat::plain)
   {
@@ -205,12 +205,12 @@ auto work(Parameters const & parameters) -> void
   //  if (view == 0)
   //    clock_start(&ti);
 
-  align_threads(parameters);
+  align_threads(parameters, matrices);
   
   //  if (view == 0)
   //    clock_stop(&ti);
 
-  hits_show(parameters);
+  hits_show(parameters, matrices.score_63);
   hits_exit();
 }
 
@@ -237,7 +237,7 @@ auto main(int argc, char**argv) -> int
   }
   else
   {
-    score_matrix_init(parameters);
+    auto const matrices = score_matrix_init(parameters);
 
     run.queryno = 0;
     
@@ -251,7 +251,7 @@ auto main(int argc, char**argv) -> int
     while (query_read() != 0)
     {
       
-      work(parameters);
+      work(parameters, matrices);
       
       run.queryno++;
     }

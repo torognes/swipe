@@ -201,7 +201,8 @@ auto reported_strands(SymbolType const symbol_type, HitStrands const & strands) 
   return strands;
 }
 
-auto search_chunk(Parameters const & parameters, search_data & data) -> void
+auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
+                  search_data & data) -> void
 {
   // the 7-bit engine uses signed bytes: gap penalties are clamped to
   // 127 (KI-11). This is exact: 7-bit scores are in [0, 127], so a
@@ -279,7 +280,7 @@ auto search_chunk(Parameters const & parameters, search_data & data) -> void
 	search7_dispatch(qtable,
 			 gapopenextend_7,
 			 gapextend_7,
-			 score_matrices,
+			 matrices,
 			 data.dprofile.data(),
 			 data.hearray.data(),
 			 *data.dbt,
@@ -296,7 +297,7 @@ auto search_chunk(Parameters const & parameters, search_data & data) -> void
 	  long const seqnosf = data.in_list[i];
 	  long const score = data.scores[i];
       
-	  if (score < score_matrices.limit_7)
+	  if (score < matrices.limit_7)
 	  {
 	    auto const entry = unpack_entry(seqnosf);
 
@@ -324,7 +325,7 @@ auto search_chunk(Parameters const & parameters, search_data & data) -> void
 	search16_dispatch(reinterpret_cast<WORD**>(qtable),
 			  static_cast<WORD>(parameters.gapopenextend),
 			  static_cast<WORD>(parameters.gapextend),
-			  score_matrices,
+			  matrices,
 			  buffer_as<WORD>(data.dprofile),
 			  buffer_as<WORD>(data.hearray),
 			  *data.dbt,
@@ -341,7 +342,7 @@ auto search_chunk(Parameters const & parameters, search_data & data) -> void
 	{
 	  long const seqnosf = data.in_list[i];
 	  long const score = data.scores[i];
-	  if (score < score_matrices.limit_16)
+	  if (score < matrices.limit_16)
 	  {
 	    auto const entry = unpack_entry(seqnosf);
 
@@ -387,7 +388,7 @@ auto search_chunk(Parameters const & parameters, search_data & data) -> void
 			      q, 
 			      std::next(q, qlen),
 			      buffer_as<long>(data.hearray),
-			      score_matrices.score_63.data(),
+			      matrices.score_63.data(),
 			      parameters.gapopenextend,
 			      parameters.gapextend);
 
@@ -402,14 +403,14 @@ auto search_chunk(Parameters const & parameters, search_data & data) -> void
 }
 
 
-auto worker(Parameters const & parameters) -> void
+auto worker(Parameters const & parameters, ScoreMatrices const & matrices) -> void
 {
   struct search_data sd;
   search_init(parameters, sd);
 
   while (search_getwork(&sd.seqfirst, &sd.seqlast) != 0)
   {
-    search_chunk(parameters, sd);
+    search_chunk(parameters, matrices, sd);
   }
 
   search_done(sd);
@@ -598,13 +599,13 @@ auto prepare_search(Parameters const & parameters) -> void
   search_work.volnext = next_bin_with_chunks(make_view(search_work.volchunks).first(volcount), search_work.volnext);
 }
 
-auto run_threads(Parameters const & parameters) -> void
+auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices) -> void
 {
   std::vector<std::thread> workers;
   workers.reserve(static_cast<std::size_t>(parameters.threads));
   for (long t = 0; t < parameters.threads; t++)
   {
-    workers.emplace_back(worker, std::cref(parameters));
+    workers.emplace_back(worker, std::cref(parameters), std::cref(matrices));
   }
   for (auto & worker_thread : workers)
   {

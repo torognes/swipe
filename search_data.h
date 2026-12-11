@@ -124,9 +124,9 @@ auto longest_query_frame(Parameters const & parameters) -> long;
 
 // search_threads.cc: the search of a query by parameters.threads threads
 auto prepare_search(Parameters const & parameters) -> void;
-auto run_threads(Parameters const & parameters) -> void;
+auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices) -> void;
 
 // align_threads.cc: the alignment of the hits of a query
-auto align_threads(Parameters const & parameters) -> void;
+auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices) -> void;
 
 #endif  // SWIPE_SEARCH_DATA_H
