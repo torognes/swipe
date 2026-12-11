@@ -257,7 +257,7 @@ auto main(int argc, char**argv) -> int
     // value-initialized: no sequence, null pointers, zero lengths
     auto query = Query();
 
-    while (query_read(*reader, query) != 0)
+    while (query_read(*reader, query))
     {
       
       work(parameters, matrices, *database, query, queryno);

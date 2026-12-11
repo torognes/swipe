@@ -225,7 +225,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
   data.start_count = 0;
   for(long seqno = data.seqfirst; seqno <= data.seqlast; seqno++)
   {
-    if (blastdb::check_inclusion(*data.dbt.headers, seqno) != 0)
+    if (blastdb::check_inclusion(*data.dbt.headers, seqno))
     {
       if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
       {

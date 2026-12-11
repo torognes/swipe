@@ -921,17 +921,17 @@ auto Volume::is_member(long const s) const -> bool
 
 namespace {
 
-auto db_check_msk(Database const & database, long seqno) -> long
+auto db_check_msk(Database const & database, long seqno) -> bool
 {
   if (database.memb_bit == 0)
   {
-    return 1;
+    return true;
   }
   // find() sets s: it must be called before s is read (the order of a
   // call and of its arguments is unspecified in C++11)
   long s = 0;
   auto const & volume = database.volumes.find(seqno, s);
-  return volume.is_member(s) ? 1 : 0;
+  return volume.is_member(s);
 }
 
 }  // anonymous namespace
@@ -1556,19 +1556,19 @@ auto db_check_taxid_seqno(blastdb::HeaderReader & t, long seqno) -> long
 
 }  // anonymous namespace
 
-auto blastdb::check_inclusion(HeaderReader & t, long seqno) -> long
+auto blastdb::check_inclusion(HeaderReader & t, long seqno) -> bool
 {
-  if ((t.database.memb_bit != 0) && (db_check_msk(t.database, seqno) == 0))
+  if ((t.database.memb_bit != 0) and (not db_check_msk(t.database, seqno)))
   {
-    return 0;
+    return false;
   }
   
   if (t.database.taxids.is_active())
   {
     auto const ok = db_check_taxid_seqno(t, seqno);
-    return ok;
+    return ok != 0;
   }
-  return 1;
+  return true;
 }
 
 auto blastdb::show_fasta(Reader & t, long seqno, StrandFrame const where, long split) -> void

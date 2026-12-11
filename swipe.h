@@ -382,7 +382,7 @@ using QueryReaderPtr = std::unique_ptr<QueryReader, QueryReaderDelete>;
 
 auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands,
                 long query_gencode) -> QueryReaderPtr;
-auto query_read(QueryReader & reader, Query & query) -> int;
+auto query_read(QueryReader & reader, Query & query) -> bool;
 auto query_show(Query const & query) -> void;
 
 // the reverse complement of a nucleotide sequence, NUL-terminated, into
@@ -538,7 +538,7 @@ auto showheader(HeaderReader & t, View<char> header,
 auto show_fasta(Reader & t, long seqno,
                 StrandFrame where, long split) -> void;
 
-auto check_inclusion(HeaderReader & t, long seqno) -> long;
+auto check_inclusion(HeaderReader & t, long seqno) -> bool;
 
 auto mapsequences(SequenceReader & t, long firstseqno, long lastseqno) -> void;
 auto mapheaders(HeaderReader & t, long firstseqno, long lastseqno) -> void;
