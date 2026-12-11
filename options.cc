@@ -760,8 +760,6 @@ auto args_init(int argc, char * const * argv) -> Parameters
     }
     out = f;
   }
-  
-  translate_init(parameters.query_gencode, parameters.db_gencode);
 
   return parameters;
 }

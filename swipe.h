@@ -205,17 +205,11 @@ constexpr std::size_t nucleotide_codes = 16;
 extern std::array<char, nucleotide_codes> const ntcompl;
 constexpr std::size_t translation_table_size = nucleotide_codes * nucleotide_codes * nucleotide_codes;
 
-// the codon translation tables of the genetic codes of the query (-Q)
-// and of the database (-D), in query.cc
-struct TranslationTables
-{
-  std::array<char, translation_table_size> query {{}};
-  // the codon translation table of the database (16 x 16 x 16 codes of
-  // nucleotides), filled by translate_init()
-  std::array<char, translation_table_size> database {{}};
-};
-
-extern TranslationTables translation_tables;
+// the codon translation table of a genetic code (16 x 16 x 16 codes of
+// nucleotides), in query.cc: the one of the query (-Q) is held by the
+// query (query_init()), the one of the database (-D) by the database
+// (db_open())
+auto translation_table(long tableno) -> std::array<char, translation_table_size>;
 
 extern FILE * out;
 
@@ -262,6 +256,8 @@ struct query_s
   long dlen;
   SymbolType symtype;
   QueryStrands strands;
+  // the codon translation table of the genetic code of the query (-Q)
+  std::array<char, translation_table_size> translation;
   signed char const * map;
   char const * sym;
 
@@ -339,14 +335,14 @@ auto fullsw(char const * dseq,
 	    long gap_open_extend,
 	    long gap_extend_penalty) -> long;
 
-auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands) -> void;
+auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands,
+                long query_gencode) -> void;
 auto query_exit() -> void;
 auto query_read() -> int;
 auto query_show() -> void;
 
 auto score_matrix_init(Parameters const & parameters) -> void;
 
-auto translate_init(long qtableno, long dtableno) -> void;
 // the reverse complement of a nucleotide sequence, NUL-terminated, into
 // complement (at least sequence.size() + 1 bytes)
 auto reverse_complement(View<char> sequence, Span<char> complement) -> void;
@@ -401,7 +397,7 @@ constexpr auto unpack_entry(long const entry) -> SequenceEntry
 }
 
 // the translation of one strand and frame of a nucleotide sequence
-// with a genetic code table (translation_tables.query or .database),
+// with a genetic code table (of the query or of the database),
 // NUL-terminated, into prot (at least length / 3 + 1 bytes); returns
 // the protein length
 auto translate_codons(View<char> sequence, StrandFrame where,

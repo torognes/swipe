@@ -346,6 +346,10 @@ struct Database
   Buffer<unsigned char> taxid_bitmap;  // one bit per taxid (-x); empty: no filter
 
   long show_taxid = 0;  // -H: taxids and memberships in the deflines
+
+  // the codon translation table of the genetic code of the database
+  // (-D), for tblastn and tblastx
+  std::array<char, translation_table_size> translation {{}};
 };
 using db_main_t = Database;
 
@@ -1021,6 +1025,7 @@ auto db_open(Parameters const & parameters) -> void
   db_main.show_taxid = parameters.show_taxid;
 
   db_main.symtype  = symbol_type;
+  db_main.translation = translation_table(parameters.db_gencode);
   
   db_main.path = get_path(basename);
 
@@ -1475,7 +1480,7 @@ auto db_getsequence(db_thread_s & t, long seqno, StrandFrame const where,
       auto * const xx = xxbuffer.data();
       
       translate_codons(View<char>(nt, static_cast<std::size_t>(nt_length)), {strand, frame},
-                       translation_tables.database, make_span(xxbuffer));
+                       db_main.translation, make_span(xxbuffer));
 
       /* deallocate ntbuffer if big */
       

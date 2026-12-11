@@ -241,7 +241,8 @@ auto main(int argc, char**argv) -> int
 
     run.queryno = 0;
     
-    query_init(parameters.queryname, parameters.symtype, parameters.querystrands);
+    query_init(parameters.queryname, parameters.symtype, parameters.querystrands,
+               parameters.query_gencode);
     
     {
       hits_show_begin(parameters.view);

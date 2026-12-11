@@ -98,8 +98,6 @@ std::array<signed char, byte_values> const map_ncbi_nt16 {{
 
 std::array<char, nucleotide_codes> const ntcompl {{ 0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15 }};
 
-TranslationTables translation_tables;
-
 std::array<char const *, gencode_count> const gencode_names {{
     "Standard Code",
     "Vertebrate Mitochondrial Code",
@@ -188,7 +186,8 @@ auto read_line(std::FILE * const fp, std::string & line) -> void
 
 }  // anonymous namespace
 
-auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands) -> void
+auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands,
+                long const query_gencode) -> void
 {
   if (strcmp(query_filename, "-") == 0)
   {
@@ -208,6 +207,7 @@ auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrand
   query.dlen = 0;
   query.symtype = symbol_type;
   query.strands = strands;
+  query.translation = translation_table(query_gencode);
 
   if (query.symtype == SymbolType::sound)
   {
@@ -400,9 +400,7 @@ auto revcompl(View<char> const sequence) -> Buffer<char>
   return rc_buffer;
 }
 
-namespace {
-
-auto translate_createtable(long const tableno) -> std::array<char, translation_table_size>
+auto translation_table(long const tableno) -> std::array<char, translation_table_size>
 {
   /* initialize translation table */
 
@@ -477,14 +475,6 @@ auto translate_createtable(long const tableno) -> std::array<char, translation_t
   return table;
 }
 
-}  // anonymous namespace
-
-auto translate_init(long qtableno, long dtableno) -> void
-{
-  translation_tables.query = translate_createtable(qtableno);
-  translation_tables.database = translate_createtable(dtableno);
-}
-
 auto translate_codons(View<char> const sequence,
 		      StrandFrame const where,
 		      std::array<char, translation_table_size> const & table,
@@ -539,7 +529,7 @@ auto translate(View<char> const sequence, StrandFrame const where,
   long const plen = (static_cast<long>(sequence.size()) - where.frame) / 3;
   assert(plen >= 0);
   protein.resize(1 + static_cast<std::size_t>(plen));
-  return translate_codons(sequence, where, translation_tables.query, make_span(protein));
+  return translate_codons(sequence, where, query.translation, make_span(protein));
 }
 
 
