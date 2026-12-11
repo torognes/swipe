@@ -256,6 +256,13 @@ private:
   // an entry of an offset table of the index file (at byte table of the
   // file: seqcount + 1 big-endian 32-bit offsets)
   auto offset_entry(long table, long index) const -> long;
+  // open() in steps: the three files (the index mapped), the index
+  // header, the offset tables (checked: KI-23)
+  auto open_files(SymbolType symbol_type, char const * basename) -> void;
+  auto read_index_header() -> void;
+  auto check_offset_tables(SymbolType symbol_type) const -> void;
+  // fatal error unless the index file holds size bytes from position
+  auto check_index_room(char const * position, long size) const -> void;
 
   long masked_maxoid = 0;
   long masked_memb_bit = 0;
@@ -275,6 +282,8 @@ private:
   long len_xsq = 0;
   long len_xhr = 0;
   std::string name_xsq;  // for the error messages of blastdb::getsequence()
+  std::string name_xin;  // for the error messages of open()
+  std::string name_xhr;
 
   MemoryMap xin_map; // mapped address of xin file
   MemoryMap msk_map;
@@ -529,6 +538,8 @@ auto Volume::reset() -> void
   len_xsq = 0;
   len_xhr = 0;
   name_xsq.clear();
+  name_xin.clear();
+  name_xhr.clear();
   
   xin_map.reset();
   msk_map.reset();
@@ -738,8 +749,13 @@ auto Volume::offset_entry(long const table, long const index) const -> long
 auto Volume::open(SymbolType symbol_type, char const * basename) -> void
 {
   reset();
+  open_files(symbol_type, basename);
+  read_index_header();
+  check_offset_tables(symbol_type);
+}
 
-
+auto Volume::open_files(SymbolType const symbol_type, char const * const basename) -> void
+{
   std::string name_pin(basename);
   std::string name_phr(basename);
   std::string name_psq(basename);
@@ -784,20 +800,25 @@ auto Volume::open(SymbolType symbol_type, char const * basename) -> void
 
   len_xsq = fd_xsq.size();
   name_xsq = name_psq;
+  name_xin = name_pin;
+  name_xhr = name_phr;
+}
 
-  /* the index file must hold its header and its offset tables, and
-     the offsets must stay within the header and sequence files: a
-     truncated or corrupted file was read beyond its end (KI-23) */
-  auto const * const xin_begin = xin_map.data();
-  auto const * const xin_end = std::next(xin_begin, xin_map.size());
-  auto const check_xin_room = [&](char const * const position, long const size) -> void
+/* the index file must hold its header and its offset tables, and
+   the offsets must stay within the header and sequence files: a
+   truncated or corrupted file was read beyond its end (KI-23) */
+auto Volume::check_index_room(char const * const position, long const size) const -> void
+{
+  auto const * const xin_end = std::next(xin_map.data(), xin_map.size());
+  if ((size < 0) or (std::distance(position, xin_end) < size))
   {
-    if ((size < 0) or (std::distance(position, xin_end) < size))
-    {
-      fatal(std::string("Database index file ") + name_pin + " is truncated or corrupted.");
-    }
-  };
+    fatal(std::string("Database index file ") + name_xin + " is truncated or corrupted.");
+  }
+}
 
+auto Volume::read_index_header() -> void
+{
+  auto const * const xin_begin = xin_map.data();
   auto const * p = xin_begin;
   // the next 32-bit field, the cursor moved past it
   auto const next_uint32 = [&p]() -> UINT32
@@ -807,7 +828,7 @@ auto Volume::open(SymbolType symbol_type, char const * basename) -> void
     return value;
   };
 
-  check_xin_room(p, 3 * uint32_bytes);  // version, symbol type, title length
+  check_index_room(p, 3 * uint32_bytes);  // version, symbol type, title length
   version_ = next_uint32();
   
   // BLAST database versions 4 and 5 have the same files, except for
@@ -822,27 +843,27 @@ auto Volume::open(SymbolType symbol_type, char const * basename) -> void
   static_cast<void>(next_uint32());  // sequence type (0: nucleotide, 1: protein)
   if (version_ == db_version_5)
   {
-    check_xin_room(p, 2 * uint32_bytes);  // volume number, title length
+    check_index_room(p, 2 * uint32_bytes);  // volume number, title length
     static_cast<void>(next_uint32());  // volume number
   }
   long const titlelen = next_uint32();
-  check_xin_room(p, titlelen + uint32_bytes);
+  check_index_room(p, titlelen + uint32_bytes);
   // up to the first NUL, as strncpy() did
   title_.assign(p, std::find(p, std::next(p, titlelen), '\0'));
   p = std::next(p, titlelen);
   if (version_ == db_version_5)
   {
     long const lmdb_name_length = next_uint32();
-    check_xin_room(p, lmdb_name_length + uint32_bytes);
+    check_index_room(p, lmdb_name_length + uint32_bytes);
     p = std::next(p, lmdb_name_length);  // LMDB file name
   }
   unsigned const datelen = next_uint32();
-  check_xin_room(p, datelen);
+  check_index_room(p, datelen);
   time_.assign(p, std::find(p, std::next(p, datelen), '\0'));
   p = std::next(p, datelen);
   p = std::next(p, padding_after(std::distance(xin_begin, p), field_alignment));
   // sequence count, residue count, longest sequence
-  check_xin_room(p, uint32_bytes + uint64_bytes + uint32_bytes);
+  check_index_room(p, uint32_bytes + uint64_bytes + uint32_bytes);
   seqcount_ = next_uint32();
   symcount_ = static_cast<std::int64_t>(load_uint64_host(p));
   p = std::next(p, uint64_bytes);
@@ -850,13 +871,16 @@ auto Volume::open(SymbolType symbol_type, char const * basename) -> void
   offset_xhr = p - xin_map.data();
   offset_xsq = offset_xhr + (uint32_bytes * (seqcount_ + 1));
   offset_amb = offset_xsq + (uint32_bytes * (seqcount_ + 1));
+}
 
+auto Volume::check_offset_tables(SymbolType const symbol_type) const -> void
+{
   /* offset tables: seqcount + 1 header and sequence offsets, and, for
      nucleotides, seqcount + 1 ambiguity offsets */
   bool const is_nucleotide = (symbol_type != SymbolType::blastp) and (symbol_type != SymbolType::blastx) and (symbol_type != SymbolType::sound);
   long const tables_end = (is_nucleotide ? offset_amb : offset_xsq) +
     (uint32_bytes * (seqcount_ + 1));
-  check_xin_room(xin_map.data(), tables_end);
+  check_index_room(xin_map.data(), tables_end);
 
   auto const offset_at = [this](long const table, long const seqno) -> long
     {
@@ -867,13 +891,13 @@ auto Volume::open(SymbolType symbol_type, char const * basename) -> void
   {
     if (offset_at(offset_xhr, seqno) > offset_at(offset_xhr, seqno + 1))
     {
-      fatal(std::string("Database index file ") + name_pin + " is truncated or corrupted.");
+      fatal(std::string("Database index file ") + name_xin + " is truncated or corrupted.");
     }
     auto const seq_start = offset_at(offset_xsq, seqno);
     auto const seq_end = offset_at(offset_xsq, seqno + 1);
     if (seq_start > seq_end)
     {
-      fatal(std::string("Database index file ") + name_pin + " is truncated or corrupted.");
+      fatal(std::string("Database index file ") + name_xin + " is truncated or corrupted.");
     }
     if (not is_nucleotide)
     {
@@ -884,19 +908,18 @@ auto Volume::open(SymbolType symbol_type, char const * basename) -> void
     auto const amb_start = offset_at(offset_amb, seqno);
     if ((amb_start <= seq_start) or (amb_start > seq_end))
     {
-      fatal(std::string("Database index file ") + name_pin + " is truncated or corrupted.");
+      fatal(std::string("Database index file ") + name_xin + " is truncated or corrupted.");
     }
   }
 
   if (offset_at(offset_xhr, seqcount_) > len_xhr)
   {
-    fatal(std::string("Database header file ") + name_phr + " is truncated or corrupted.");
+    fatal(std::string("Database header file ") + name_xhr + " is truncated or corrupted.");
   }
   if (offset_at(offset_xsq, seqcount_) > len_xsq)
   {
-    fatal(std::string("Database sequence file ") + name_psq + " is truncated or corrupted.");
+    fatal(std::string("Database sequence file ") + name_xsq + " is truncated or corrupted.");
   }
-
 }
 
 namespace {
