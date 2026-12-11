@@ -311,12 +311,6 @@ public:
     fatal("Cant find database volume.");
   }
 
-  // the number of a volume of the table
-  auto index_of(Volume const & volume) const -> long
-  {
-    return std::distance(volumes_.data(), & volume);
-  }
-
   auto close() -> void
   {
     for (auto & volume : *this)
