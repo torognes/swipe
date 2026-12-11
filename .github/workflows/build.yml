@@ -92,9 +92,11 @@ jobs:
     # native arm64 runners: the NEON kernels (ARCH=aarch64), and the
     # generic files on the same machine; debug: the sanitizers, which
     # need a 48-bit address space (not available on a Raspberry Pi
-    # kernel with 39-bit virtual addresses)
+    # kernel with 39-bit virtual addresses). The debug test-suite takes
+    # more than 30 minutes there (it was cancelled after 30 minutes,
+    # in the tblastx tests of num_threads.sh, all passed so far)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 75
 
     strategy:
       fail-fast: false
@@ -151,7 +153,7 @@ jobs:
         makeblastdb -version
 
     - name: Run tests
-      timeout-minutes: 30
+      timeout-minutes: 60
       run: |
         bash .github/scripts/fetch_tests.sh "${BRANCH}"
         cd swipe-tests || exit 1
