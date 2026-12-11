@@ -39,8 +39,8 @@
 
 struct asnparse_info
 {
-  unsigned char const * header_p;
-  unsigned char const * header_end;
+  char const * header_p;
+  char const * header_end;
   
   std::string parsed_string;
   unsigned long parsed_integer;
@@ -145,7 +145,7 @@ auto nextch(asnparse_info & p) -> void
 {
   if (p.header_p < p.header_end)
   {
-    p.ch = *p.header_p;
+    p.ch = static_cast<unsigned char>(*p.header_p);
     p.header_p = std::next(p.header_p);
   }
   else
@@ -244,8 +244,7 @@ auto parse_visiblestring(asnparse_info & p) -> void
     {
       auto const rest = static_cast<std::ptrdiff_t>(length - 1);
       p.parsed_string += static_cast<char>(p.ch);
-      p.parsed_string.append(reinterpret_cast<char const *>(p.header_p),
-                              static_cast<std::size_t>(rest));
+      p.parsed_string.append(p.header_p, static_cast<std::size_t>(rest));
       p.header_p = std::next(p.header_p, rest);
       nextch(p);  // the byte after the string
     }
@@ -934,8 +933,8 @@ auto count_deflines(asnparse_info & p) -> long
 // every database sequence by parse_getdeflinecount() with -x)
 inline auto start_header(asnparse_info & p, View<char> const header) -> void
 {
-  p.header_p = reinterpret_cast<unsigned char const *>(header.begin());
-  p.header_end = reinterpret_cast<unsigned char const *>(header.end());
+  p.header_p = header.begin();
+  p.header_end = header.end();
   p.parsed_string.clear();
   p.parsed_integer = 0;
   nextch(p);
