@@ -164,7 +164,7 @@ auto search_done(search_data & data) -> void
 auto search_getwork(SearchWork & work, long * first, long * last) -> int
 {
   int status = 0;
-  auto const volcount = static_cast<std::size_t>(db_getvolumecount());
+  auto const volcount = work.volseqs.size();
   
   std::lock_guard<std::mutex> const lock(work.mutex);
   if (work.volnext < volcount)
@@ -578,19 +578,19 @@ auto query_tables_init(Parameters const & parameters,
   return hearraylen;
 }
 
-auto prepare_search(Parameters const & parameters) -> SearchPlan
+auto prepare_search(Parameters const & parameters, DatabaseSummary const & summary) -> SearchPlan
 {
   SearchPlan plan;
   plan.kernel_bytes = kernel_vector_bytes(longest_query_frame(parameters), parameters.threads);
   plan.volnext = 0;
   plan.seqnext = 0;
 
-  auto const volcount = static_cast<std::size_t>(db_getvolumecount());
+  auto const volcount = summary.volume_seqcounts.size();
   plan.volseqs.resize(volcount);
   plan.volchunks.resize(volcount);
   for (std::size_t v = 0; v < volcount; v++)
   {
-    plan.volseqs[v] = db_getseqcount_volume(static_cast<long>(v));
+    plan.volseqs[v] = summary.volume_seqcounts[v];
   }
 
   plan.maxchunksize = calc_chunks(make_view(plan.volseqs),

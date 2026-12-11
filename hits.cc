@@ -446,7 +446,7 @@ auto threshold_to_long(double const value) -> long
 
 }  // anonymous namespace
 
-auto hits_init(Parameters const & parameters) -> QueryResultsPtr
+auto hits_init(Parameters const & parameters, DatabaseSummary const & summary) -> QueryResultsPtr
 {
   QueryResultsPtr results(new QueryResults());
   auto & hit_list = results->hits;
@@ -464,7 +464,7 @@ auto hits_init(Parameters const & parameters) -> QueryResultsPtr
   hit_list.alignments = max_alignments;
   hit_list.keep = descriptions > max_alignments ? descriptions : max_alignments;
   
-  auto const maxhits = db_getseqcount_masked() * hits_per_sequence(parameters);
+  auto const maxhits = summary.masked_seqcount * hits_per_sequence(parameters);
 
   hit_list.keep = static_cast<long>(std::min<std::int64_t>(hit_list.keep, maxhits));
 
@@ -477,15 +477,15 @@ auto hits_init(Parameters const & parameters) -> QueryResultsPtr
   std::int64_t seqcount = 0;
   std::int64_t symcount = 0;
 
-  if (db_ismasked() != 0)
+  if (summary.masked)
   {
-    seqcount = db_getseqcount_masked();
-    symcount = db_getsymcount_masked();
+    seqcount = summary.masked_seqcount;
+    symcount = summary.masked_symcount;
   }
   else
   {
-    seqcount = db_getseqcount();
-    symcount = db_getsymcount();
+    seqcount = summary.seqcount;
+    symcount = summary.symcount;
   }
 
   //fprintf(out, "matrix=%s, go=%ld, ge=%ld\n", matrixname, gapopen, gapextend);
@@ -1400,6 +1400,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 			    ScoreMatrix63 const & scores,
 			    QueryResults const & results,
 			    SearchRun const & run,
+			    DatabaseSummary const & summary,
 			    ShownHits const & shown,
 			    db_thread_s const & t) -> void
 {
@@ -1476,22 +1477,22 @@ auto hits_show_xml_paralign(Parameters const & parameters,
   fprint(out, as_c_string(dbseqtypedescr));
   fprint(out, "</databaseSequencetype>\n");
   fprint(out, "\t\t\t<databaseDescription>");
-  xml_print(as_c_string(db_gettitle()));
+  xml_print(as_c_string(summary.title));
   fprint(out, "</databaseDescription>\n");
   fprint(out, "\t\t\t<databaseVersion>");
-  fprint_integer(out, db_getversion());
+  fprint_integer(out, summary.version);
   fprint(out, "</databaseVersion>\n");
   fprint(out, "\t\t\t<databaseDate>");
-  xml_print(as_c_string(db_gettime()));
+  xml_print(as_c_string(summary.time));
   fprint(out, "</databaseDate>\n");
   fprint(out, "\t\t\t<residueCount>");
-  fprint_integer(out, db_getsymcount_masked());
+  fprint_integer(out, summary.masked_symcount);
   fprint(out, "</residueCount>\n");
   fprint(out, "\t\t\t<sequenceCount>");
-  fprint_integer(out, db_getseqcount_masked());
+  fprint_integer(out, summary.masked_seqcount);
   fprint(out, "</sequenceCount>\n");
   fprint(out, "\t\t\t<longestSequenceLength>");
-  fprint_integer(out, db_getlongest());
+  fprint_integer(out, summary.longest);
   fprint(out, "</longestSequenceLength>\n");
   fprint(out, "\t\t</databaseInformation>\n");
   
@@ -2794,7 +2795,7 @@ auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
   }
   else if (view==OutputFormat::paralign_xml)
   {
-    hits_show_xml_paralign(parameters, scores, results, run, shown, *t);
+    hits_show_xml_paralign(parameters, scores, results, run, db_summary(), shown, *t);
   }
 }
 

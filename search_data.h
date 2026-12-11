@@ -136,7 +136,7 @@ struct SearchPlan
 };
 
 // search_threads.cc: the search of a query by parameters.threads threads
-auto prepare_search(Parameters const & parameters) -> SearchPlan;
+auto prepare_search(Parameters const & parameters, DatabaseSummary const & summary) -> SearchPlan;
 auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices,
                  SearchPlan plan, QueryResults & results, SearchRun & run) -> void;
 

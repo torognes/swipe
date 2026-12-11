@@ -162,9 +162,27 @@ struct Parameters
   std::int64_t effdbsize = default_effdbsize;
 };
 
+// the description and the totals of the database, filled once by
+// db_open(), read-only afterwards (db_summary())
+struct DatabaseSummary
+{
+  std::string title;
+  std::string time;
+  long version = 0;
+  std::int64_t seqcount = 0;  // all the sequences of the volumes
+  std::int64_t symcount = 0;  // their residues
+  // with an alias mask (MEMB_BIT): the sequences and residues of the
+  // members; otherwise, seqcount and symcount
+  std::int64_t masked_seqcount = 0;
+  std::int64_t masked_symcount = 0;
+  bool masked = false;  // an alias file selects members (MEMB_BIT)
+  long longest = 0;  // the longest sequence (all the volumes)
+  std::vector<long> volume_seqcounts;  // the sequences of each volume
+};
+
 // options.cc
 auto args_init(int argc, char * const * argv) -> Parameters;
-auto args_show(Parameters const & parameters) -> void;
+auto args_show(Parameters const & parameters, DatabaseSummary const & summary) -> void;
 
 
 
@@ -469,20 +487,7 @@ auto parse_getdeflinecount(asnparse_info & p, View<char> header,
 
 auto db_open(Parameters const & parameters) -> void;
 auto db_close() -> void;
-auto db_getseqcount() -> std::int64_t;
-auto db_getseqcount_masked() -> std::int64_t;
-auto db_getsymcount() -> std::int64_t;
-auto db_getsymcount_masked() -> std::int64_t;
-auto db_getlongest() -> long;
-auto db_gettitle() -> char const *;
-auto db_gettime() -> char const *;
-auto db_getvolumecount() -> long;
-auto db_getseqcount_volume(long v) -> long;
-auto db_getseqcount_volume_masked(long v) -> long;
-auto db_ismasked() -> long;
-auto db_getversion() -> long;
-
-auto db_getvolume(long seqno) -> long;
+auto db_summary() -> DatabaseSummary const &;
 
 auto db_thread_create() -> DbThread;
 
@@ -575,7 +580,7 @@ struct QueryResultsDelete
 
 using QueryResultsPtr = std::unique_ptr<QueryResults, QueryResultsDelete>;
 
-auto hits_init(Parameters const & parameters) -> QueryResultsPtr;
+auto hits_init(Parameters const & parameters, DatabaseSummary const & summary) -> QueryResultsPtr;
 // strands and frames of a hit: query and database sequence
 struct HitStrands
 {

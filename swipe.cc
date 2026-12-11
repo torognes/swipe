@@ -86,7 +86,8 @@ auto clock_start(time_info & timing) -> void
   timing.clock1 = std::chrono::steady_clock::now();
 }
 
-auto clock_stop(Parameters const & parameters, time_info & timing) -> void
+auto clock_stop(Parameters const & parameters, DatabaseSummary const & summary,
+                time_info & timing) -> void
 {
   struct tm tms;
   constexpr char const * timeformat = "%a, %e %b %Y %T UTC";
@@ -108,7 +109,7 @@ auto clock_stop(Parameters const & parameters, time_info & timing) -> void
 
   timing.elapsed = std::chrono::duration<double>(timing.clock2 - timing.clock1).count();
   
-  double speed = (static_cast<double>(db_getsymcount_masked()));
+  double speed = (static_cast<double>(summary.masked_symcount));
 
   if (parameters.symtype == SymbolType::blastn)
   {
@@ -174,8 +175,9 @@ auto clock_stop(Parameters const & parameters, time_info & timing) -> void
 auto work(Parameters const & parameters, ScoreMatrices const & matrices,
           long const queryno) -> void
 {
-  args_show(parameters);
-  auto const results = hits_init(parameters);
+  auto const & summary = db_summary();
+  args_show(parameters, summary);
+  auto const results = hits_init(parameters, summary);
 
   // value-initialized (as the former global): time_info has no
   // default member initializers
@@ -185,7 +187,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices,
   // totalhits (-m 99 <totalCount>) starts from zero in the new hit
   // list of each query (hits_init(), KI-47)
 
-  auto search_plan = prepare_search(parameters);
+  auto search_plan = prepare_search(parameters, summary);
 
   if (parameters.view==OutputFormat::plain)
   {
@@ -202,7 +204,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices,
     fprint(out, "...............................................done\n\n");
   }
  
-  clock_stop(parameters, run.ti);
+  clock_stop(parameters, summary, run.ti);
 
   hits_keep_best(parameters, *results);
 
@@ -232,7 +234,7 @@ auto main(int argc, char**argv) -> int
   if(parameters.dump != 0)
   {
     auto const t = db_thread_create();
-    long const seqcount = db_getseqcount();
+    long const seqcount = db_summary().seqcount;
     for (long i = 0; i < seqcount; i++)
     {
       db_show_fasta(*t, i, {0, 0}, parameters.dump - 1);

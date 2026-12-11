@@ -42,7 +42,7 @@
 
 constexpr int max_threads = 256;
 
-auto args_show(Parameters const & parameters) -> void
+auto args_show(Parameters const & parameters, DatabaseSummary const & summary) -> void
 {
   if (parameters.view == OutputFormat::plain)
   {
@@ -58,33 +58,33 @@ auto args_show(Parameters const & parameters) -> void
     fprint(out, as_c_string(parameters.databasename));
     fprint(out, '\n');
     fprint(out, "Database title:    ");
-    fprint(out, as_c_string(db_gettitle()));
+    fprint(out, as_c_string(summary.title));
     fprint(out, '\n');
     fprint(out, "Database time:     ");
-    fprint(out, as_c_string(db_gettime()));
+    fprint(out, as_c_string(summary.time));
     fprint(out, '\n');
     
-    if (db_ismasked() != 0)
+    if (summary.masked)
       {
 	fprint(out, "Database size:     ");
-	fprint_integer(out, db_getsymcount_masked());
+	fprint_integer(out, summary.masked_symcount);
 	fprint(out, " residues");
 	fprint(out, " in ");
-	fprint_integer(out, db_getseqcount_masked());
+	fprint_integer(out, summary.masked_seqcount);
 	fprint(out, " sequences\n");
       }
       else
       {
 	fprint(out, "Database size:     ");
-	fprint_integer(out, db_getsymcount());
+	fprint_integer(out, summary.symcount);
 	fprint(out, " residues");
 	fprint(out, " in ");
-	fprint_integer(out, db_getseqcount());
+	fprint_integer(out, summary.seqcount);
 	fprint(out, " sequences\n");
       }
 
       fprint(out, "Longest db seq:    ");
-      fprint_integer(out, db_getlongest());
+      fprint_integer(out, summary.longest);
       fprint(out, " residues\n");
 
       if (parameters.effdbsize > 0)

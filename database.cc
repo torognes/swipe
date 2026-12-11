@@ -330,16 +330,9 @@ struct Database
   std::string path;  // directory of the database, with its final /
 
   SymbolType symtype = static_cast<SymbolType>(-1);  // not set yet: db_open() sets it
-  long version = 0;
-  std::string title;
-  std::string time;
 
-  std::int64_t seqcount = 0;
-  long longest = 0;
-  std::int64_t symcount = 0;
+  DatabaseSummary summary;  // filled by db_open()
 
-  std::int64_t masked_seqcount = 0;
-  std::int64_t masked_symcount = 0;
   long memb_bit = 0;
 
   TaxidFilter taxids;  // -x
@@ -835,13 +828,6 @@ auto addpath(std::string const & path, std::string const & base) -> std::string
 
 }  // anonymous namespace
 
-auto db_getvolume(long seqno) -> long
-{
-  long dummy = 0;
-  return db_main.volumes.index_of(db_main.volumes.find(seqno, dummy));
-}
-
-
 auto Volume::open_mask() -> void
 {
   //  fprintf(stderr, "Opening msk file: %s\n", masked_mskfile);
@@ -1037,7 +1023,7 @@ auto db_open(Parameters const & parameters) -> void
   ai = db_read_alias(symbol_type, basename);
   if (ai != nullptr)
   {
-    db_main.title = ai->title;
+    db_main.summary.title = ai->title;
     db_main.memb_bit = ai->memb_bit;
 
     for (std::size_t i = 0; i < ai->dblist.size(); i++)
@@ -1066,12 +1052,12 @@ auto db_open(Parameters const & parameters) -> void
 	  }
 	  
 
-	  db_main.seqcount += v->seqcount;
-	  db_main.symcount += v->symcount;
-	  db_main.masked_seqcount += v->masked_nseq;
-	  db_main.masked_symcount += v->masked_length;
+	  db_main.summary.seqcount += v->seqcount;
+	  db_main.summary.symcount += v->symcount;
+	  db_main.summary.masked_seqcount += v->masked_nseq;
+	  db_main.summary.masked_symcount += v->masked_length;
 	  
-	  db_main.longest = std::max(v->longest, db_main.longest);
+	  db_main.summary.longest = std::max(v->longest, db_main.summary.longest);
 	  
 	  
 	}
@@ -1099,12 +1085,12 @@ auto db_open(Parameters const & parameters) -> void
 	}
 
 
-	db_main.seqcount += v->seqcount;
-	db_main.symcount += v->symcount;
-	db_main.masked_seqcount += v->masked_nseq;
-	db_main.masked_symcount += v->masked_length;
+	db_main.summary.seqcount += v->seqcount;
+	db_main.summary.symcount += v->symcount;
+	db_main.summary.masked_seqcount += v->masked_nseq;
+	db_main.summary.masked_symcount += v->masked_length;
 	
-	db_main.longest = std::max(v->longest, db_main.longest);
+	db_main.summary.longest = std::max(v->longest, db_main.summary.longest);
 	
       }
       
@@ -1118,20 +1104,26 @@ auto db_open(Parameters const & parameters) -> void
 
 
     db_main.memb_bit = 0;
-    db_main.title    = db_main.volumes.at(0).title;
-    db_main.seqcount = db_main.volumes.at(0).seqcount;
-    db_main.symcount = db_main.volumes.at(0).symcount;
-    db_main.longest  = db_main.volumes.at(0).longest;
+    db_main.summary.title    = db_main.volumes.at(0).title;
+    db_main.summary.seqcount = db_main.volumes.at(0).seqcount;
+    db_main.summary.symcount = db_main.volumes.at(0).symcount;
+    db_main.summary.longest  = db_main.volumes.at(0).longest;
 
   }
   
-  db_main.version  = db_main.volumes.at(0).version;
-  db_main.time     = db_main.volumes.at(0).time;
+  db_main.summary.version  = db_main.volumes.at(0).version;
+  db_main.summary.time     = db_main.volumes.at(0).time;
   
   if(db_main.memb_bit == 0)
   {
-    db_main.masked_seqcount = db_main.seqcount;
-    db_main.masked_symcount = db_main.symcount;
+    db_main.summary.masked_seqcount = db_main.summary.seqcount;
+    db_main.summary.masked_symcount = db_main.summary.symcount;
+  }
+
+  db_main.summary.masked = db_main.memb_bit > 0;
+  for (auto const & volume : db_main.volumes)
+  {
+    db_main.summary.volume_seqcounts.push_back(volume.seqcount);
   }
 
   
@@ -1162,79 +1154,13 @@ auto db_close() -> void
 {
   db_main.volumes.close();
   db_main.path.clear();
-  db_main.title.clear();
-  db_main.time.clear();
+  db_main.summary = DatabaseSummary();
   db_main.taxids = TaxidFilter();
 }
 
-auto db_getsymtype() -> long;
-
-auto db_getversion() -> long
+auto db_summary() -> DatabaseSummary const &
 {
-  return db_main.version;
-}
-
-auto db_ismasked() -> long
-{
-  return static_cast<long>(db_main.memb_bit > 0);
-}
-
-auto db_getvolumecount() -> long
-{
-  return db_main.volumes.size();
-}
-
-auto db_getseqcount() -> std::int64_t
-{
-  return db_main.seqcount;
-}
-
-auto db_getseqcount_volume(long v) -> long
-{
-  return db_main.volumes.at(v).seqcount;
-}
-
-auto db_getseqcount_volume_masked(long v) -> long
-{
-  return db_main.volumes.at(v).masked_nseq;
-}
-
-auto db_getseqcount_masked() -> std::int64_t
-{
-  if (db_main.memb_bit != 0)
-  {
-    return db_main.masked_seqcount;
-  }
-  return db_main.seqcount;
-}
-
-auto db_getsymcount() -> std::int64_t
-{
-  return db_main.symcount;
-}
-
-auto db_getsymcount_masked() -> std::int64_t
-{
-  if (db_main.memb_bit != 0)
-  {
-    return db_main.masked_symcount;
-  }
-  return db_main.symcount;
-}
-
-auto db_getlongest() -> long
-{
-  return db_main.longest;
-}
-
-auto db_gettitle() -> char const *
-{
-  return db_main.title.c_str();
-}
-
-auto db_gettime() -> char const *
-{
-  return db_main.time.c_str();
+  return db_main.summary;
 }
 
 namespace {
