@@ -1062,6 +1062,21 @@ auto TaxidFilter::read(char const * filename) -> void
 }
 
 
+namespace {
+
+// the totals of a volume added to the totals of the database
+auto add_volume_totals(DatabaseSummary & summary, Volume const & volume) -> void
+{
+  summary.seqcount += volume.seqcount;
+  summary.symcount += volume.symcount;
+  summary.masked_seqcount += volume.masked_nseq;
+  summary.masked_symcount += volume.masked_length;
+
+  summary.longest = std::max(volume.longest, summary.longest);
+}
+
+}  // anonymous namespace
+
 auto blastdb::open(Parameters const & parameters) -> DatabasePtr
 {
   DatabasePtr database(new Database());
@@ -1109,16 +1124,9 @@ auto blastdb::open(Parameters const & parameters) -> DatabasePtr
 	    v->set_mask(*ai2, addpath(database->path, ai2->oidlist[j]));
 	    v->open_mask();
 	  }
-	  
 
-	  database->summary.seqcount += v->seqcount;
-	  database->summary.symcount += v->symcount;
-	  database->summary.masked_seqcount += v->masked_nseq;
-	  database->summary.masked_symcount += v->masked_length;
-	  
-	  database->summary.longest = std::max(v->longest, database->summary.longest);
-	  
-	  
+
+	  add_volume_totals(database->summary, *v);
 	}
       }
       else
@@ -1144,13 +1152,7 @@ auto blastdb::open(Parameters const & parameters) -> DatabasePtr
 	}
 
 
-	database->summary.seqcount += v->seqcount;
-	database->summary.symcount += v->symcount;
-	database->summary.masked_seqcount += v->masked_nseq;
-	database->summary.masked_symcount += v->masked_length;
-	
-	database->summary.longest = std::max(v->longest, database->summary.longest);
-	
+	add_volume_totals(database->summary, *v);
       }
       
     }
@@ -1164,9 +1166,7 @@ auto blastdb::open(Parameters const & parameters) -> DatabasePtr
 
     database->memb_bit = 0;
     database->summary.title    = database->volumes.at(0).title;
-    database->summary.seqcount = database->volumes.at(0).seqcount;
-    database->summary.symcount = database->volumes.at(0).symcount;
-    database->summary.longest  = database->volumes.at(0).longest;
+    add_volume_totals(database->summary, *v);
 
   }
   
