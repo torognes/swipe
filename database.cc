@@ -241,7 +241,6 @@ public:
   MemoryMap msk_map;
 
 };
-using db_volume_t = Volume;
 
 constexpr long MAXVOLUMES = 256;
 
@@ -352,21 +351,42 @@ struct Database
 
 namespace {
 
-struct db_map_s
-{
-  MemoryMap region; // address in mem of mapped region (multiple of pagesize)
-  db_volume_t const * map_volume = nullptr; // volume mapped
-  long map_offset = 0;    // offset in file of the mapped region
-  // the database sequences whose entries the region holds (none
-  // before the first map: last < first)
-  long first = 0;
-  long last = -1;
+// the two files of a volume that a thread maps windows of
+enum struct MappedFile : unsigned char { sequences, headers };
 
-  // true when the region holds the entry of the database sequence
+// a window over a sequence or header file of a volume: the entries of
+// the database sequences first to last, mapped by map()
+class FileWindow
+{
+public:
+  // map the window of a sequence or header file that holds the
+  // sequences firstseqno to lastseqno (in one volume)
+  auto map(Database const & database, MappedFile file,
+           long firstseqno, long lastseqno) -> void;
+
+  // true when the window holds the entry of the database sequence
   auto holds(long const seqno) const -> bool
   {
-    return (seqno >= first) and (seqno <= last);
+    return (seqno >= first_) and (seqno <= last_);
   }
+
+  // the bytes begin to end (offsets in the file) of the window
+  auto bytes(long const begin, long const end) const -> View<char>
+  {
+    assert(begin >= offset_);
+    assert(begin <= end);
+    assert(end <= offset_ + region_.size());
+    return View<char>{std::next(region_.data(), begin - offset_),
+                      static_cast<std::size_t>(end - begin)};
+  }
+
+private:
+  MemoryMap region_; // address in mem of mapped region (multiple of pagesize)
+  long offset_ = 0;  // offset in file of the mapped region
+  // the database sequences whose entries the region holds (none
+  // before the first map: last < first)
+  long first_ = 0;
+  long last_ = -1;
 };
 
 }  // anonymous namespace
@@ -378,7 +398,7 @@ struct blastdb::SequenceReader
   Database const & database;  // the database read by the thread
   // the window over the sequence file: a cache, remapped by
   // blastdb::mapsequences()
-  db_map_s map_seq;
+  FileWindow map_seq;
   // per channel (c) of blastdb::getsequence(): the decompressed
   // nucleotide sequence, and its reverse complement or translation
   std::array<Buffer<char>, max_channels> ntbuffer;
@@ -392,7 +412,7 @@ struct blastdb::HeaderReader
   Database const & database;  // the database read by the thread
   // the window over the header file: a cache, remapped by
   // blastdb::mapheaders()
-  db_map_s map_hdr;
+  FileWindow map_hdr;
   Parser parser;
 };
 
@@ -1205,17 +1225,12 @@ auto blastdb::summary(Database const & database) -> DatabaseSummary const &
 
 namespace {
 
-// the two files of a volume that a thread maps windows of
-enum struct MappedFile : unsigned char { sequences, headers };
-
-// map into m the window of a sequence or header file that holds the
-// sequences firstseqno to lastseqno (in one volume)
-auto map_region(Database const & database, db_map_s & m, MappedFile const file,
-                long const firstseqno, long const lastseqno) -> void
+auto FileWindow::map(Database const & database, MappedFile const file,
+                     long const firstseqno, long const lastseqno) -> void
 {
   // unmap if some map exist
   
-  m.region.reset();
+  region_.reset();
 
   long s1 = 0;
   long s2 = 0;
@@ -1242,7 +1257,7 @@ auto map_region(Database const & database, db_map_s & m, MappedFile const file,
   // map it
   
   auto const & fd = (file == MappedFile::sequences) ? v1->fd_xsq : v1->fd_xhr;
-  auto const mapped = m.region.map(fd.descriptor(), offset, length);
+  auto const mapped = region_.map(fd.descriptor(), offset, length);
   
   //  fprintf(stderr, "offset: %ld, length: %ld\n", offset, length);
 
@@ -1254,10 +1269,9 @@ auto map_region(Database const & database, db_map_s & m, MappedFile const file,
 
   // update
   
-  m.map_volume = v1;
-  m.map_offset = offset;
-  m.first = firstseqno;
-  m.last = lastseqno;
+  offset_ = offset;
+  first_ = firstseqno;
+  last_ = lastseqno;
 }
 
 }  // anonymous namespace
@@ -1266,12 +1280,12 @@ auto blastdb::mapsequences(SequenceReader & t, long firstseqno, long lastseqno) 
 {
   //  printf("db_mapsequence called with seqnos %ld-%ld.\n", firstseqno, lastseqno);
 
-  map_region(t.database, t.map_seq, MappedFile::sequences, firstseqno, lastseqno);
+  t.map_seq.map(t.database, MappedFile::sequences, firstseqno, lastseqno);
 }
 
 auto blastdb::mapheaders(HeaderReader & t, long firstseqno, long lastseqno) -> void
 {
-  map_region(t.database, t.map_hdr, MappedFile::headers, firstseqno, lastseqno);
+  t.map_hdr.map(t.database, MappedFile::headers, firstseqno, lastseqno);
 }
 
 namespace {
@@ -1295,8 +1309,8 @@ auto blastdb::getsequence_ntlength(SequenceReader const & t, long const seqno) -
 
   long const offset1 = v.offset_entry(v.offset_xsq, s);
   long const offset3 = v.offset_entry(v.offset_amb, s);
-  auto const * const address = std::next(t.map_seq.region.data(), offset1 - t.map_seq.map_offset);
-  return packed_nt_length(address, offset3 - offset1);
+  auto const packed = t.map_seq.bytes(offset1, offset3);
+  return packed_nt_length(packed.data(), static_cast<long>(packed.size()));
 }
 
 auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const where,
@@ -1313,7 +1327,8 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
   long const offset1 = v->offset_entry(v->offset_xsq, s);
   long const offset2 = v->offset_entry(v->offset_xsq, s + 1);
   long const length = offset2 - offset1;
-  auto * address = std::next(t.map_seq.region.data(), offset1 - t.map_seq.map_offset);
+  auto const entry = t.map_seq.bytes(offset1, offset2);
+  auto const * const address = entry.data();
 
   if ((t.database.symtype==SymbolType::blastn)||(t.database.symtype==SymbolType::tblastn)||(t.database.symtype==SymbolType::tblastx))
   {
@@ -1476,7 +1491,7 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
   else
   {
     // the length counts the separator (a NUL) that follows the sequence
-    return View<char>{address, static_cast<std::size_t>(length - 1)};
+    return entry.first(static_cast<std::size_t>(length - 1));
   }
 }
 
@@ -1489,8 +1504,7 @@ auto blastdb::getheader(HeaderReader const & t, long seqno) -> View<char>
   long const offset1 = v->offset_entry(v->offset_xhr, s);
   long const offset2 = v->offset_entry(v->offset_xhr, s + 1);
   assert(offset2 >= offset1);
-  return View<char>{std::next(t.map_hdr.region.data(), offset1 - t.map_hdr.map_offset),
-		    static_cast<std::size_t>(offset2 - offset1)};
+  return t.map_hdr.bytes(offset1, offset2);
 }
 
 auto blastdb::parse_header(HeaderReader & t, View<char> const header,
