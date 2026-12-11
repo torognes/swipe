@@ -75,8 +75,8 @@ struct asnparse_info
   
   std::string defline;
 
-  long show_gis;
-  long show_taxid;
+  GiNumbers show_gis;
+  TaxidInfo show_taxid;
   long indent;
   TaxidFilter const * taxids;  // the -x filter of the database
   unsigned long maxlen;
@@ -661,7 +661,7 @@ auto parse_seq_id(asnparse_info & p) -> void
 
   case tag(SeqId::gi):
     parse_integer(p);
-    if (p.show_gis != 0)
+    if (p.show_gis == GiNumbers::shown)
     {
       show_id_int(p, db);
     }
@@ -781,7 +781,7 @@ auto parse_blast_def_line(asnparse_info & p) -> void
   
   p.defline += seqids;
   
-  if (p.show_taxid != 0)
+  if (p.show_taxid == TaxidInfo::shown)
     {
       if (p.taxid != 0U)
 	{
@@ -944,7 +944,7 @@ inline auto start_header(asnparse_info & p, View<char> const header) -> void
 
 }  // anonymous namespace
 
-auto parser_create(long const show_taxid) -> Parser
+auto parser_create(TaxidInfo const show_taxid) -> Parser
 {
   // default-initialized (not zero-filled), as the former xmalloc()
   Parser p(new asnparse_info);
@@ -957,7 +957,7 @@ auto ParserDelete::operator()(asnparse_info * const parser) const noexcept -> vo
   delete parser;
 }
 
-auto parse_getdeflines(asnparse_info & p, View<char> const header, long memb, TaxidFilter const & taxids, long show_gis) -> std::vector<std::string>
+auto parse_getdeflines(asnparse_info & p, View<char> const header, long memb, TaxidFilter const & taxids, GiNumbers const show_gis) -> std::vector<std::string>
 {
   p.show_gis = show_gis;
   p.indent = 0;
@@ -996,7 +996,7 @@ auto parse_header(asnparse_info & p, View<char> const header, long memb,
 auto parse_getdeflinecount(asnparse_info & p, View<char> const header,
 			   long memb, TaxidFilter const & taxids) -> long
 {
-  p.show_gis = 0;
+  p.show_gis = GiNumbers::hidden;
   p.memb = static_cast<unsigned long>(memb);
   p.taxids = & taxids;
 

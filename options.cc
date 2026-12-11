@@ -169,10 +169,10 @@ auto args_show(Parameters const & parameters, DatabaseSummary const & summary,
         fprint(out, "\n");
       }
       fprint(out, "Show gi's:         ");
-      fprint_integer(out, parameters.show_gis);
+      fprint_integer(out, (parameters.show_gis == GiNumbers::shown) ? 1 : 0);
       fprint(out, "\n");
       fprint(out, "Show taxid's:      ");
-      fprint_integer(out, parameters.show_taxid);
+      fprint_integer(out, (parameters.show_taxid == TaxidInfo::shown) ? 1 : 0);
       fprint(out, "\n");
       fprint(out, "Threads:           ");
       fprint_integer(out, parameters.threads);
@@ -463,7 +463,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	  
 	case 'H':
 	  /* show_taxid */
-	  parameters.show_taxid = 1;
+	  parameters.show_taxid = TaxidInfo::shown;
 	  break;
 	  
 	case 'i':
@@ -473,7 +473,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	  
 	case 'I':
 	  /* show_gis */
-	  parameters.show_gis = 1;
+	  parameters.show_gis = GiNumbers::shown;
 	  break;
 	  
 	case 'k':

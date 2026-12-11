@@ -115,8 +115,12 @@ constexpr long default_mismatchscore = -3;
 constexpr long default_threads = 1;
 constexpr OutputFormat default_view = OutputFormat::plain;
 constexpr SymbolType default_symtype = SymbolType::blastp;
-constexpr long default_show_gis = 0;
-constexpr long default_show_taxid = 0;
+// the gi numbers in the deflines (-I), the taxids and memberships (-H)
+enum struct GiNumbers : unsigned char { hidden, shown };
+enum struct TaxidInfo : unsigned char { hidden, shown };
+
+constexpr GiNumbers default_show_gis = GiNumbers::hidden;
+constexpr TaxidInfo default_show_taxid = TaxidInfo::hidden;
 constexpr double default_expect = 10.0;
 constexpr double default_minexpect = 0.0;
 constexpr QueryStrands default_querystrands = QueryStrands::both;
@@ -153,8 +157,8 @@ struct Parameters
   SymbolType symtype = default_symtype;
   QueryStrands querystrands = default_querystrands;
   OutputFormat view = default_view;
-  long show_gis = default_show_gis;
-  long show_taxid = default_show_taxid;
+  GiNumbers show_gis = default_show_gis;
+  TaxidInfo show_taxid = default_show_taxid;
   long query_gencode = default_query_gencode;
   long db_gencode = default_db_gencode;
   long subalignments = default_subalignments;
@@ -456,7 +460,7 @@ struct ParserDelete
 
 using Parser = std::unique_ptr<asnparse_info, ParserDelete>;
 
-auto parser_create(long show_taxid) -> Parser;
+auto parser_create(TaxidInfo show_taxid) -> Parser;
 
 // XML outputs: the five special characters are escaped (KI-27)
 enum struct Escaping : int { none, xml };
@@ -472,7 +476,7 @@ enum struct DeflineText : int { identifier, full };
 // line, neither truncated nor padded)
 struct HeaderLayout
 {
-  long show_gis = 0;  // non-zero: show the gi numbers (-I)
+  GiNumbers show_gis = GiNumbers::hidden;  // shown: the gi numbers (-I)
   long indent = 0;  // continuation lines, when maxdeflines > 1
   long maxlen = 0;  // truncated after maxlen characters (0: never)
   long linelen = LONG_MAX;  // wrapped and padded to linelen (LONG_MAX: never)
@@ -503,7 +507,7 @@ auto parse_header(asnparse_info & p, View<char> header, long memb, TaxidFilter c
 		  HeaderLayout const & layout) -> void;
 
 // the deflines of a header that pass the membership and taxid filters
-auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids, long show_gis) -> std::vector<std::string>;
+auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids, GiNumbers show_gis) -> std::vector<std::string>;
 
 auto parse_getdeflinecount(asnparse_info & p, View<char> header,
                            long memb, TaxidFilter const & taxids) -> long;
@@ -530,7 +534,7 @@ auto make_header_reader(Database const & database) -> HeaderReaderPtr;
 auto make_reader(Database const & database) -> Reader;
 
 auto parse_header(HeaderReader & t, View<char> header,
-                  long show_gis) -> std::vector<std::string>;
+                  GiNumbers show_gis) -> std::vector<std::string>;
 
 auto showheader(HeaderReader & t, View<char> header,
                 HeaderLayout const & layout) -> void;

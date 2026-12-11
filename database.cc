@@ -342,7 +342,7 @@ struct Database
 
   TaxidFilter taxids;  // -x
 
-  long show_taxid = 0;  // -H: taxids and memberships in the deflines
+  TaxidInfo show_taxid = TaxidInfo::hidden;  // -H: taxids and memberships in the deflines
 
   // the codon translation table of the genetic code of the database
   // (-D), for tblastn and tblastx
@@ -1506,7 +1506,7 @@ auto blastdb::getheader(HeaderReader const & t, long seqno) -> View<char>
 }
 
 auto blastdb::parse_header(HeaderReader & t, View<char> const header,
-		     long const show_gis) -> std::vector<std::string>
+		     GiNumbers const show_gis) -> std::vector<std::string>
 {
   return parse_getdeflines(*t.parser, header,
 			   t.database.memb_bit, t.database.taxids, show_gis);
@@ -1588,7 +1588,7 @@ auto blastdb::show_fasta(Reader & t, long seqno, StrandFrame const where, long s
 
   auto const header = blastdb::getheader(*t.headers, seqno);
 
-  auto const deflinetable = blastdb::parse_header(*t.headers, header, 1);
+  auto const deflinetable = blastdb::parse_header(*t.headers, header, GiNumbers::shown);
   auto const deflines = static_cast<long>(deflinetable.size());
   
   if (deflines != 0)

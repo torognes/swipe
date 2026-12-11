@@ -227,11 +227,11 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const * data,
   HeaderLayout identifier;
   identifier.text = DeflineText::identifier;
   identifier.escaping = Escaping::xml;
-  identifier.show_gis = 1;
+  identifier.show_gis = GiNumbers::shown;
 
   listing = true;
   {
-    auto const parser = parser_create(1);  // with -T (show taxids)
+    auto const parser = parser_create(TaxidInfo::shown);  // with -T (show taxids)
 
     // a copy of exactly size bytes, so that AddressSanitizer reports
     // any read past the end of the header
@@ -248,10 +248,10 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const * data,
       switch (step)
       {
       case 0:
-        static_cast<void>(parse_getdeflines(*parser, header, 0, accept_all, 0));
+        static_cast<void>(parse_getdeflines(*parser, header, 0, accept_all, GiNumbers::hidden));
         break;
       case 1:
-        static_cast<void>(parse_getdeflines(*parser, header, 1, accept_odd, 1));
+        static_cast<void>(parse_getdeflines(*parser, header, 1, accept_odd, GiNumbers::shown));
         break;
       case 2:
         static_cast<void>(parse_getdeflinecount(*parser, header, 0, accept_odd));
