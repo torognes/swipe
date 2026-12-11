@@ -206,7 +206,6 @@ public:
 
   // the underlying unmasked volume
 
-  long symtype;
   long version;
   std::string title;
   std::string time;
@@ -467,7 +466,6 @@ namespace {
 
 auto Volume::reset() -> void
 {
-  symtype = -1;
   version = 0;
   title.clear();
   time.clear();
@@ -784,7 +782,7 @@ auto Volume::open(SymbolType symbol_type, char const * basename) -> void
     fatal("Illegal database version (must be 4 or 5).");
   }
 
-  symtype = next_uint32();
+  static_cast<void>(next_uint32());  // sequence type (0: nucleotide, 1: protein)
   if (version == db_version_5)
   {
     check_xin_room(p, 2 * uint32_bytes);  // volume number, title length
