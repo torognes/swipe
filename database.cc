@@ -1391,10 +1391,10 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
 	auto const entries = static_cast<unsigned long>((amb_bytes - 4) / 8);
 	for(unsigned long i=0; i < entries; i++)
 	{
-	  unsigned long const e = load_uint64_be(table.subspan(i * sizeof(std::uint64_t), sizeof(std::uint64_t)).data());
-	  unsigned long const n = e >> 60;
-	  unsigned long const r = ((e >> 48) & 0xfff) + 1;
-	  unsigned long const o = e & 0x0000fffffffffff;
+	  auto const e = load_uint64_be(table.subspan(i * sizeof(std::uint64_t), sizeof(std::uint64_t)).data());
+	  auto const n = e >> 60;
+	  auto const r = ((e >> 48) & 0xfff) + 1;
+	  auto const o = e & 0x0000fffffffffff;
 	  if (o + r > static_cast<unsigned long>(nt_length))
 	  {
 	    corrupted();
@@ -1409,10 +1409,10 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
 
 	for(unsigned long i=0; i < entries; i++)
 	{
-	  unsigned int const e = load_uint32_be(table.subspan(i * sizeof(UINT32), sizeof(UINT32)).data());
-	  unsigned int const n = e >> 28;
-	  unsigned int const r = ((e >> 24) & 0xf) + 1;
-	  unsigned int const o = e & 0x00ffffff;
+	  auto const e = load_uint32_be(table.subspan(i * sizeof(UINT32), sizeof(UINT32)).data());
+	  auto const n = e >> 28;
+	  auto const r = ((e >> 24) & 0xf) + 1;
+	  auto const o = e & 0x00ffffff;
 	  if (o + r > static_cast<unsigned long>(nt_length))
 	  {
 	    corrupted();
