@@ -241,6 +241,9 @@ struct HitList
   long upper_score_threshold = 0;
   long init_threshold = 0;
   long obvious = 0;  // the hits above upper_score_threshold
+  // hits at or above the initial score threshold (-m 99 <totalCount>,
+  // counted per query: KI-47)
+  long totalhits = 0;
   long descriptions = 0;  // -v
   long alignments = 0;  // -b
   // the best score of the hits left out of the full list (--show_best)
@@ -326,7 +329,7 @@ auto hits_enter(QueryResults & results, long seqno, long score,
 
   if (score >= hit_list.init_threshold)
   {
-    run.totalhits++;
+    hit_list.totalhits++;
   }
 
   // the list is full: this hit, or the last hit of the list, is left
@@ -1577,7 +1580,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
   fprint(out, "\t\t<resultInformation>\n");
   fprint(out, "\t\t\t<resultHits>\n");
   fprint(out, "\t\t\t\t<totalCount>");
-  fprint_integer(out, run.totalhits);
+  fprint_integer(out, hit_list.totalhits);
   fprint(out, "</totalCount>\n");
   fprint(out, "\t\t\t\t<obviousCount>");
   fprint_integer(out, hit_list.obvious);

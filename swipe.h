@@ -304,7 +304,6 @@ struct SearchRun
 {
   long queryno = 0;  // the number of the query, from 0
   long compute7 = 0;  // sequences searched by the 7-bit stage
-  long totalhits = 0;  // hits at or above the initial score threshold
   struct time_info ti;
 };
 

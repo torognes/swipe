@@ -1,3 +1,9 @@
+2026-12-11  Frédéric Mahé  <frederic.mahe@cirad.fr>
+        * Version 2.3.0 (in development)
+        * Fix: in the ParAlign XML output (-m 99), <totalCount> (the number
+          of hits found) added up the hits of all the previous queries: it
+          is now the number of hits of the query (KI-47)
+
 2026-11-11  Frédéric Mahé  <frederic.mahe@cirad.fr>
         * Version 2.2.0
         * AVX2: on x86-64 processors with AVX2, the search and alignment
