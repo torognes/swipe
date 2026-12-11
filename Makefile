@@ -62,17 +62,19 @@ endif
 # The target machine, as vsearch's src/Makefile: ask the compiler, not
 # the host, so that "make CXX=<triple>-g++" is a cross-compilation.
 # ARCH selects the files of arch/$(ARCH)/: x86_64 (run-time choice of
-# the SSE2, SSSE3 and AVX2 kernels), riscv64 (the RVV kernels), or
-# generic for any other machine (aarch64 and ppc64le included, until
-# they have files of their own). "make ARCH=generic" forces the
-# generic files on x86-64 (objects are not tagged with ARCH: run "make
-# clean" when switching).
+# the SSE2, SSSE3 and AVX2 kernels), aarch64 (the NEON kernels),
+# riscv64 (the RVV kernels), or generic for any other machine (ppc64le
+# included, until it has files of its own). "make ARCH=generic" forces
+# the generic files on x86-64 and aarch64 (objects are not tagged
+# with ARCH: run "make clean" when switching).
 TRIPLE := $(shell $(CXX) -dumpmachine 2>/dev/null)
 MACHINE := $(firstword $(subst -, ,$(TRIPLE)))
 ifneq (,$(filter x86_64 amd64, $(MACHINE)))
   ARCH := x86_64
 else ifeq ($(MACHINE),riscv64)
   ARCH := riscv64
+else ifneq (,$(filter aarch64 arm64, $(MACHINE)))
+  ARCH := aarch64
 else
   ARCH := generic
 endif
@@ -217,6 +219,12 @@ ifeq ($(ARCH),x86_64)
 endif
 ARCH_OBJS = $(patsubst %.cc,%.o,$(wildcard arch/$(ARCH)/*.cc))
 ifeq ($(ARCH),riscv64)
+  ARCH_OBJS += arch/generic/cpu_features.o
+endif
+# aarch64: the NEON operations (arch/intrinsics_to_functions.h), the
+# NEON 7-bit kernel and kernel dispatch of arch/aarch64/, and the CPU
+# features of arch/generic/ (NEON is part of the base aarch64 ISA)
+ifeq ($(ARCH),aarch64)
   ARCH_OBJS += arch/generic/cpu_features.o
 endif
 

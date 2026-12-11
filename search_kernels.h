@@ -101,6 +101,20 @@ auto search7_rvv256(BYTE * * q_start,
 		    long * scores,
 		    long qlen) -> void;
 
+// aarch64 (arch/aarch64/search7_neon.cc): the score profile built by
+// NEON table lookups in the transposed score matrix
+auto search7_neon(BYTE * * q_start,
+		  BYTE gap_open_penalty,
+		  BYTE gap_extend_penalty,
+		  BYTE const * score_matrix,
+		  BYTE * dprofile,
+		  BYTE * hearray,
+		  db_thread_s & dbt,
+		  long sequences,
+		  long const * seqnos,
+		  long * scores,
+		  long qlen) -> void;
+
 auto search16_rvv256(WORD * * q_start,
 		     WORD gap_open_penalty,
 		     WORD gap_extend_penalty,

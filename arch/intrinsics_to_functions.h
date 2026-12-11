@@ -24,9 +24,10 @@
 */
 
 // The vector operations of the 128-bit kernels (v128_t, v_*): the x86
-// intrinsics on x86-64, the portable lane loops of arch/generic/ on any
-// other machine, or on x86-64 when the Makefile builds ARCH=generic
-// (it then defines SWIPE_ARCH_GENERIC). The AVX2 kernels include
+// intrinsics on x86-64, the NEON intrinsics on aarch64, the portable
+// lane loops of arch/generic/ on any other machine, or on x86-64 and
+// aarch64 when the Makefile builds ARCH=generic (it then defines
+// SWIPE_ARCH_GENERIC). The AVX2 kernels include
 // arch/x86_64/intrinsics_to_functions.h directly.
 
 #ifndef SWIPE_ARCH_INTRINSICS_TO_FUNCTIONS_H
@@ -34,6 +35,9 @@
 
 #if defined(__x86_64__) && not defined(SWIPE_ARCH_GENERIC)
 #include "arch/x86_64/intrinsics_to_functions.h"
+#elif defined(__aarch64__) && not defined(SWIPE_ARCH_GENERIC)
+// aarch64: the NEON operations (GitHub #36)
+#include "arch/aarch64/intrinsics_to_functions.h"
 #else
 #include "arch/generic/intrinsics_to_functions.h"
 #endif
