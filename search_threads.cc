@@ -204,24 +204,11 @@ auto reported_strands(SymbolType const symbol_type, HitStrands const & strands) 
   return strands;
 }
 
-auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
-                  SearchWork & work, search_data & data) -> void
+// the entries of the chunk to search: the sequences that pass the
+// taxid and mask filters, with each strand and frame searched for
+// tblastn and tblastx
+auto list_entries(Parameters const & parameters, search_data & data) -> void
 {
-  // the 7-bit engine uses signed bytes: gap penalties are clamped to
-  // 127 (KI-11). This is exact: 7-bit scores are in [0, 127], so a
-  // penalty of 127 already takes any score down to zero. The 16-bit
-  // and 63-bit engines, and the alignments, use the real penalties
-  long const max_7 = std::numeric_limits<signed char>::max();
-  auto const gapopenextend_7 = static_cast<BYTE>(std::min(parameters.gapopenextend, max_7));
-  auto const gapextend_7 = static_cast<BYTE>(std::min(parameters.gapextend, max_7));
-
-  //  fprintf(out, "Searching seqnos %ld to %ld\n", data.seqs.first, data.seqs.last);
-
-  if (parameters.taxidfilename != nullptr)
-  {
-    blastdb::mapheaders(*data.dbt.headers, data.seqs.first, data.seqs.last);
-  }
-
   data.start_count = 0;
   for(long seqno = data.seqs.first; seqno <= data.seqs.last; seqno++)
   {
@@ -243,6 +230,100 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
       }
     }
   }
+}
+
+// after a 7-bit or 16-bit search of in_list: the scores below the
+// limit are hits, the others (that may have saturated) go to
+// out_list, for the next stage
+auto enter_or_pass(Parameters const & parameters, long const limit,
+                   StrandFrame const query_where, SearchWork & work,
+                   search_data & data) -> void
+{
+  long const qstrand = query_where.strand;
+  long const qframe = query_where.frame;
+
+  data.out_count = 0;
+
+  for (std::size_t i = 0; i < data.in_count; i++)
+  {
+    long const seqnosf = data.in_list[i];
+    long const score = data.scores[i];
+
+    if (score < limit)
+    {
+      auto const entry = unpack_entry(seqnosf);
+
+      hits_enter(work.results, entry.seqno, score,
+                 reported_strands(parameters.symtype,
+                                  {qstrand, qframe, entry.where.strand, entry.where.frame}));
+    }
+    else
+    {
+      data.out_list[data.out_count++] = seqnosf;
+    }
+  }
+}
+
+// the 63-bit search of in_list (exact scores), one sequence at a time
+auto search_63(Parameters const & parameters, ScoreMatrices const & matrices,
+               StrandFrame const query_where, long const qlen,
+               SearchWork & work, search_data & data) -> void
+{
+  long const qstrand = query_where.strand;
+  long const qframe = query_where.frame;
+
+  for (auto const seqnosf : make_view(data.in_list).first(data.in_count))
+  {
+    auto const entry = unpack_entry(seqnosf);
+
+    auto const sequence = blastdb::getsequence(*data.dbt.sequences, entry.seqno, entry.where, 0);
+    auto const * dbegin = sequence.begin();
+    auto const * dend = sequence.end();
+
+    char const * q = nullptr;
+    if (parameters.symtype == SymbolType::blastn)
+    {
+      q = work.query.nt[strand_index(qstrand)].seq;
+    }
+    else
+    {
+      q = work.query.aa[frame_index(qstrand, qframe)].seq;
+    }
+
+    long const score = fullsw(dbegin,
+                        dend,
+                        q, 
+                        std::next(q, qlen),
+                        buffer_as<long>(data.hearray),
+                        matrices.score_63.data(),
+                        parameters.gapopenextend,
+                        parameters.gapextend);
+
+    hits_enter(work.results, entry.seqno, score,
+               reported_strands(parameters.symtype,
+                                {qstrand, qframe, entry.where.strand, entry.where.frame}));
+  }
+}
+
+auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
+                  SearchWork & work, search_data & data) -> void
+{
+  // the 7-bit engine uses signed bytes: gap penalties are clamped to
+  // 127 (KI-11). This is exact: 7-bit scores are in [0, 127], so a
+  // penalty of 127 already takes any score down to zero. The 16-bit
+  // and 63-bit engines, and the alignments, use the real penalties
+  long const max_7 = std::numeric_limits<signed char>::max();
+  auto const gapopenextend_7 = static_cast<BYTE>(std::min(parameters.gapopenextend, max_7));
+  auto const gapextend_7 = static_cast<BYTE>(std::min(parameters.gapextend, max_7));
+
+  //  fprintf(out, "Searching seqnos %ld to %ld\n", data.seqs.first, data.seqs.last);
+
+  if (parameters.taxidfilename != nullptr)
+  {
+    blastdb::mapheaders(*data.dbt.headers, data.seqs.first, data.seqs.last);
+  }
+
+  list_entries(parameters, data);
 
   if (data.start_count == 0)
   {
@@ -293,26 +374,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 			 qlen,
 			 work.kernel_bytes);
 
-	data.out_count = 0;
-    
-	for (std::size_t i = 0; i < data.in_count; i++)
-	{
-	  long const seqnosf = data.in_list[i];
-	  long const score = data.scores[i];
-      
-	  if (score < matrices.limit_7)
-	  {
-	    auto const entry = unpack_entry(seqnosf);
-
-	    hits_enter(work.results, entry.seqno, score,
-		       reported_strands(parameters.symtype,
-					{qstrand, qframe, entry.where.strand, entry.where.frame}));
-	  }
-	  else
-	  {
-	    data.out_list[data.out_count++] = seqnosf;
-	  }
-	}
+	enter_or_pass(parameters, matrices.limit_7, {qstrand, qframe}, work, data);
       }
 
       /* 16-bit search */
@@ -339,25 +401,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 			  static_cast<int>(qlen),
 			  work.kernel_bytes);
     
-	data.out_count = 0;
-    
-	for (std::size_t i = 0; i < data.in_count; i++)
-	{
-	  long const seqnosf = data.in_list[i];
-	  long const score = data.scores[i];
-	  if (score < matrices.limit_16)
-	  {
-	    auto const entry = unpack_entry(seqnosf);
-
-	    hits_enter(work.results, entry.seqno, score,
-		       reported_strands(parameters.symtype,
-					{qstrand, qframe, entry.where.strand, entry.where.frame}));
-	  }
-	  else
-	  {
-	    data.out_list[data.out_count++] = seqnosf;
-	  }
-	}
+	enter_or_pass(parameters, matrices.limit_16, {qstrand, qframe}, work, data);
       }
       
       /* 63-bit search */
@@ -368,37 +412,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
       if (data.in_count > 0)
       {
     
-	for (auto const seqnosf : make_view(data.in_list).first(data.in_count))
-	{
-	  auto const entry = unpack_entry(seqnosf);
-      
-	  auto const sequence = blastdb::getsequence(*data.dbt.sequences, entry.seqno, entry.where, 0);
-	  auto const * dbegin = sequence.begin();
-	  auto const * dend = sequence.end();
-      
-	  char const * q = nullptr;
-	  if (parameters.symtype == SymbolType::blastn)
-	  {
-	    q = work.query.nt[strand_index(qstrand)].seq;
-	  }
-	  else
-	  {
-	    q = work.query.aa[frame_index(qstrand, qframe)].seq;
-	  }
-
-	  long const score = fullsw(dbegin,
-			      dend,
-			      q, 
-			      std::next(q, qlen),
-			      buffer_as<long>(data.hearray),
-			      matrices.score_63.data(),
-			      parameters.gapopenextend,
-			      parameters.gapextend);
-
-	  hits_enter(work.results, entry.seqno, score,
-		     reported_strands(parameters.symtype,
-				      {qstrand, qframe, entry.where.strand, entry.where.frame}));
-	}
+	search_63(parameters, matrices, {qstrand, qframe}, qlen, work, data);
       }
   
     }
