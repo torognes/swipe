@@ -549,7 +549,18 @@ auto db_getsequence_ntlength(db_thread_s const & t, long seqno) -> long;
 // the header of a sequence, as stored: binary ASN.1 (a Blast-def-line-set)
 auto db_getheader(db_thread_s const & t, long seqno) -> View<char>;
 
-auto hits_init(Parameters const & parameters) -> void;
+// the results of the search of a query (hits.cc): its best hits and
+// their statistics, owned by work() through a QueryResultsPtr
+struct QueryResults;
+
+struct QueryResultsDelete
+{
+  auto operator()(QueryResults * results) const noexcept -> void;
+};
+
+using QueryResultsPtr = std::unique_ptr<QueryResults, QueryResultsDelete>;
+
+auto hits_init(Parameters const & parameters) -> QueryResultsPtr;
 // strands and frames of a hit: query and database sequence
 struct HitStrands
 {
@@ -559,17 +570,17 @@ struct HitStrands
   long dframe;
 };
 
-auto hits_enter(long seqno, long score, HitStrands const & strands) -> void;
-auto hits_sort() -> Buffer<long>;
-auto hits_keep_best(Parameters const & parameters) -> void;
-auto hits_getcount() -> long;
-auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores, db_thread_s & t,
-                long i) -> void;
+auto hits_enter(QueryResults & results, long seqno, long score,
+                HitStrands const & strands) -> void;
+auto hits_sort(QueryResults const & results) -> Buffer<long>;
+auto hits_keep_best(Parameters const & parameters, QueryResults & results) -> void;
+auto hits_getcount(QueryResults const & results) -> long;
+auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
+                QueryResults & results, db_thread_s & t, long i) -> void;
 auto hits_show_begin(OutputFormat view) -> void;
 auto hits_show_end(OutputFormat view) -> void;
-auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores) -> void;
-auto hits_empty() -> void;
-auto hits_exit() -> void;
+auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
+               QueryResults const & results) -> void;
 // a hit of the list: its database sequence, score, strands and frames
 struct Hit
 {
@@ -578,9 +589,9 @@ struct Hit
   HitStrands strands;
 };
 
-auto hits_gethit(long i) -> Hit;
+auto hits_gethit(QueryResults const & results, long i) -> Hit;
 
-auto hits_enter_align_hint(long i, long q_end, long d_end) -> void;
+auto hits_enter_align_hint(QueryResults & results, long i, long q_end, long d_end) -> void;
 
 
 // the gap penalties of a scoring system: opening and extension

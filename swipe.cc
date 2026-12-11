@@ -176,7 +176,7 @@ auto clock_stop(Parameters const & parameters, time_info & timing) -> void
 auto work(Parameters const & parameters, ScoreMatrices const & matrices) -> void
 {
   args_show(parameters);
-  hits_init(parameters);
+  auto const results = hits_init(parameters);
 
   run.compute7 = 0;
 
@@ -192,7 +192,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices) -> void
 
   clock_start(run.ti);
   
-  run_threads(parameters, matrices, std::move(search_plan));
+  run_threads(parameters, matrices, std::move(search_plan), *results);
  
   if (parameters.view == OutputFormat::plain)
   {
@@ -201,18 +201,17 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices) -> void
  
   clock_stop(parameters, run.ti);
 
-  hits_keep_best(parameters);
+  hits_keep_best(parameters, *results);
 
   //  if (view == 0)
   //    clock_start(&ti);
 
-  align_threads(parameters, matrices);
+  align_threads(parameters, matrices, *results);
   
   //  if (view == 0)
   //    clock_stop(&ti);
 
-  hits_show(parameters, matrices.score_63);
-  hits_exit();
+  hits_show(parameters, matrices.score_63, *results);
 }
 
 }  // anonymous namespace

@@ -138,9 +138,10 @@ struct SearchPlan
 // search_threads.cc: the search of a query by parameters.threads threads
 auto prepare_search(Parameters const & parameters) -> SearchPlan;
 auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices,
-                 SearchPlan plan) -> void;
+                 SearchPlan plan, QueryResults & results) -> void;
 
 // align_threads.cc: the alignment of the hits of a query
-auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices) -> void;
+auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices,
+                   QueryResults & results) -> void;
 
 #endif  // SWIPE_SEARCH_DATA_H

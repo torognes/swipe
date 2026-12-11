@@ -42,10 +42,13 @@ namespace {
 
 // the state shared by the search threads of a query, local to
 // run_threads(): the distribution of the database sequences (the plan
-// of prepare_search()) and the mutexes
+// of prepare_search()), the results where the hits are entered, and
+// the mutexes
 struct SearchWork : SearchPlan
 {
-  explicit SearchWork(SearchPlan plan) : SearchPlan(std::move(plan)) {}
+  SearchWork(SearchPlan plan, QueryResults & query_results) :
+    SearchPlan(std::move(plan)), results(query_results) {}
+  QueryResults & results;
   std::mutex mutex;
   std::mutex count_mutex;  // for run.compute7 (swipe.cc)
 };
@@ -296,7 +299,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 	  {
 	    auto const entry = unpack_entry(seqnosf);
 
-	    hits_enter(entry.seqno, score,
+	    hits_enter(work.results, entry.seqno, score,
 		       reported_strands(parameters.symtype,
 					{qstrand, qframe, entry.where.strand, entry.where.frame}));
 	  }
@@ -341,7 +344,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 	  {
 	    auto const entry = unpack_entry(seqnosf);
 
-	    hits_enter(entry.seqno, score,
+	    hits_enter(work.results, entry.seqno, score,
 		       reported_strands(parameters.symtype,
 					{qstrand, qframe, entry.where.strand, entry.where.frame}));
 	  }
@@ -387,7 +390,7 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 			      parameters.gapopenextend,
 			      parameters.gapextend);
 
-	  hits_enter(entry.seqno, score,
+	  hits_enter(work.results, entry.seqno, score,
 		     reported_strands(parameters.symtype,
 				      {qstrand, qframe, entry.where.strand, entry.where.frame}));
 	}
@@ -599,9 +602,9 @@ auto prepare_search(Parameters const & parameters) -> SearchPlan
 }
 
 auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices,
-                 SearchPlan plan) -> void
+                 SearchPlan plan, QueryResults & results) -> void
 {
-  SearchWork work(std::move(plan));
+  SearchWork work(std::move(plan), results);
   std::vector<std::thread> workers;
   workers.reserve(static_cast<std::size_t>(parameters.threads));
   for (long t = 0; t < parameters.threads; t++)

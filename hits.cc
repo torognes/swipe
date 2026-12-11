@@ -72,10 +72,8 @@ struct Statistics
   double logK_d_log2 = 0;
 };
 
-Statistics statistics;
-
 // the parameters of a lookup, if found: 1 (statistics available), or 0
-auto take_statistics(StatisticsLookup const & lookup) -> long
+auto take_statistics(Statistics & statistics, StatisticsLookup const & lookup) -> long
 {
   if (not lookup.found)
   {
@@ -102,12 +100,12 @@ namespace {
 
 // E-value and bit score of a raw score, and a percentage (the same
 // expressions as at their former call sites: identical results)
-auto expect_value_of(long const score) -> double
+auto expect_value_of(Statistics const & statistics, long const score) -> double
 {
   return statistics.Kmn * exp(- statistics.lambda * static_cast<double>(score));
 }
 
-auto bit_score_of(long const score) -> double
+auto bit_score_of(Statistics const & statistics, long const score) -> double
 {
   return (statistics.lambda_d_log2 * static_cast<double>(score)) - statistics.logK_d_log2;
 }
@@ -250,10 +248,32 @@ struct HitList
   std::mutex mutex;
 };
 
-HitList hit_list;
+}  // anonymous namespace
+
+// the results of the search of a query: its best hits and the
+// statistical parameters of their E-values and bit scores (owned by
+// work() through a QueryResultsPtr, from hits_init())
+struct QueryResults
+{
+  HitList hits;
+  Statistics statistics;
+};
+
+auto QueryResultsDelete::operator()(QueryResults * const results) const noexcept -> void
+{
+  delete results;
+}
+
+namespace {
 
 // the hit of rank i in the list (a long, as the hit counts)
-auto hit_entry(long const i) -> struct hits_entry &
+auto hit_entry(HitList & hit_list, long const i) -> struct hits_entry &
+{
+  assert((i >= 0) and (static_cast<std::size_t>(i) < hit_list.entries.size()));
+  return hit_list.entries[static_cast<std::size_t>(i)];
+}
+
+auto hit_entry(HitList const & hit_list, long const i) -> struct hits_entry const &
 {
   assert((i >= 0) and (static_cast<std::size_t>(i) < hit_list.entries.size()));
   return hit_list.entries[static_cast<std::size_t>(i)];
@@ -263,10 +283,10 @@ auto hit_entry(long const i) -> struct hits_entry &
 // the order of the hits for the alignment step: the hits to align
 // first, then by query strand and frame, sequence, database strand and
 // frame
-auto hits_less(long const lhs, long const rhs) -> bool
+auto hits_less(HitList const & hit_list, long const lhs, long const rhs) -> bool
 {
-  auto const & a = hit_entry(lhs);
-  auto const & b = hit_entry(rhs);
+  auto const & a = hit_entry(hit_list, lhs);
+  auto const & b = hit_entry(hit_list, rhs);
   bool const a_unaligned = lhs >= hit_list.alignments;
   bool const b_unaligned = rhs >= hit_list.alignments;
   return std::make_tuple(a_unaligned, a.qstrand, a.qframe, a.seqno, a.dstrand, a.dframe) <
@@ -275,17 +295,22 @@ auto hits_less(long const lhs, long const rhs) -> bool
 
 }  // anonymous namespace
 
-auto hits_sort() -> Buffer<long>
+auto hits_sort(QueryResults const & results) -> Buffer<long>
 {
+  auto const & hit_list = results.hits;
   Buffer<long> hits_sorted(static_cast<std::size_t>(hit_list.count));
   std::iota(hits_sorted.begin(), hits_sorted.end(), 0L);
-  std::sort(hits_sorted.begin(), hits_sorted.end(), hits_less);
+  std::sort(hits_sorted.begin(), hits_sorted.end(),
+            [&hit_list](long const lhs, long const rhs) { return hits_less(hit_list, lhs, rhs); });
   return hits_sorted;
 }
 
 
-auto hits_enter(long seqno, long score, HitStrands const & strands) -> void
+auto hits_enter(QueryResults & results, long seqno, long score,
+                HitStrands const & strands) -> void
 {
+  auto & hit_list = results.hits;
+
   // show_progress();
 
   //  fprintf(out, "Entering score %u from sequence no %u.\n", score, seqno);
@@ -311,7 +336,7 @@ auto hits_enter(long seqno, long score, HitStrands const & strands) -> void
       (score <= hit_list.upper_score_threshold))
   {
     auto const left_out = (hit_list.keep > 0) ?
-      std::min(score, hit_entry(hit_list.keep - 1).score) : score;
+      std::min(score, hit_entry(hit_list, hit_list.keep - 1).score) : score;
     hit_list.best_left_out = std::max(hit_list.best_left_out, left_out);
   }
 
@@ -322,9 +347,9 @@ auto hits_enter(long seqno, long score, HitStrands const & strands) -> void
 
   long place = hit_list.count;
 
-  while ((place > 0) && ((score > hit_entry(place-1).score) ||
-			 ((score == hit_entry(place-1).score) &&
-			  (seqno > hit_entry(place-1).seqno))))
+  while ((place > 0) && ((score > hit_entry(hit_list, place-1).score) ||
+			 ((score == hit_entry(hit_list, place-1).score) &&
+			  (seqno > hit_entry(hit_list, place-1).seqno))))
   {
     place--;
   }
@@ -348,15 +373,15 @@ auto hits_enter(long seqno, long score, HitStrands const & strands) -> void
 
   if (place < hit_list.keep)
   {
-    hit_entry(place).seqno = seqno;
-    hit_entry(place).qstrand = strands.qstrand;
-    hit_entry(place).qframe = strands.qframe;
-    hit_entry(place).dstrand = strands.dstrand;
-    hit_entry(place).dframe = strands.dframe;
-    hit_entry(place).score = score;
+    hit_entry(hit_list, place).seqno = seqno;
+    hit_entry(hit_list, place).qstrand = strands.qstrand;
+    hit_entry(hit_list, place).qframe = strands.qframe;
+    hit_entry(hit_list, place).dstrand = strands.dstrand;
+    hit_entry(hit_list, place).dframe = strands.dframe;
+    hit_entry(hit_list, place).score = score;
     // set by hits_enter_align_hint(), for the hits to align
-    hit_entry(place).align_hint = -1;
-    hit_entry(place).bestq = -1;
+    hit_entry(hit_list, place).align_hint = -1;
+    hit_entry(hit_list, place).bestq = -1;
     if (hit_list.count < hit_list.keep)
     {
       hit_list.count++;
@@ -366,26 +391,27 @@ auto hits_enter(long seqno, long score, HitStrands const & strands) -> void
   // no hit is kept with -v 0 -b 0: the list is empty (KI-10)
   if ((hit_list.keep > 0) and (hit_list.count == hit_list.keep))
   {
-    hit_list.score_threshold = hit_entry(hit_list.keep - 1).score;
+    hit_list.score_threshold = hit_entry(hit_list, hit_list.keep - 1).score;
   }
 
 }
 
-auto hits_getcount() -> long
+auto hits_getcount(QueryResults const & results) -> long
 {
-  return hit_list.count;
+  return results.hits.count;
 }
 
-auto hits_gethit(long i) -> Hit
+auto hits_gethit(QueryResults const & results, long i) -> Hit
 {
-  auto const & h = hit_entry(i);
+  auto const & h = hit_entry(results.hits, i);
   return {h.seqno, h.score, {h.qstrand, h.qframe, h.dstrand, h.dframe}};
 }
 
-auto hits_enter_align_hint(long i, long q_end, long d_end) -> void
+auto hits_enter_align_hint(QueryResults & results, long i, long q_end, long d_end) -> void
 {
-  hit_entry(i).bestq = q_end;
-  hit_entry(i).align_hint = d_end;
+  auto & entry = hit_entry(results.hits, i);
+  entry.bestq = q_end;
+  entry.align_hint = d_end;
 }
 
 namespace {
@@ -411,8 +437,12 @@ auto threshold_to_long(double const value) -> long
 
 }  // anonymous namespace
 
-auto hits_init(Parameters const & parameters) -> void
+auto hits_init(Parameters const & parameters) -> QueryResultsPtr
 {
+  QueryResultsPtr results(new QueryResults());
+  auto & hit_list = results->hits;
+  auto & statistics = results->statistics;
+
   long const descriptions = parameters.maxmatches;
   long const max_alignments = parameters.alignments;
   long const minscore = parameters.minscore;
@@ -455,8 +485,8 @@ auto hits_init(Parameters const & parameters) -> void
 
   if (parameters.symtype == SymbolType::blastn)
   {
-    statistics.available = take_statistics(stats_getparams_nt({parameters.matchscore, parameters.mismatchscore},
-                                                              {parameters.gapopen, parameters.gapextend}));
+    statistics.available = take_statistics(statistics, stats_getparams_nt({parameters.matchscore, parameters.mismatchscore},
+                                                                          {parameters.gapopen, parameters.gapextend}));
     if (statistics.available != 0)
     {
 
@@ -499,13 +529,13 @@ auto hits_init(Parameters const & parameters) -> void
   {
     if (parameters.symtype == SymbolType::tblastx)
     {
-      statistics.available = take_statistics(stats_getparams(parameters.matrixname,
-                                                             {ungapped_penalty, ungapped_penalty}));
+      statistics.available = take_statistics(statistics, stats_getparams(parameters.matrixname,
+                                                                         {ungapped_penalty, ungapped_penalty}));
     }
     else
     {
-      statistics.available = take_statistics(stats_getparams(parameters.matrixname,
-                                                             {parameters.gapopen, parameters.gapextend}));
+      statistics.available = take_statistics(statistics, stats_getparams(parameters.matrixname,
+                                                                         {parameters.gapopen, parameters.gapextend}));
     }
 
 
@@ -605,28 +635,15 @@ auto hits_init(Parameters const & parameters) -> void
   hit_list.init_threshold = hit_list.score_threshold;
 
   //  fprintf(out, "scorethreshold: %ld\n", scorethreshold);
+
+  return results;
 }
 
-auto hits_empty() -> void
+auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
+                QueryResults & results, db_thread_s & t, long i) -> void
 {
-  for (auto & hit : make_span(hit_list.entries).first(static_cast<std::size_t>(hit_list.count)))
-  {
-    hit.header_address = Buffer<char>();
-    hit.dseq = Buffer<char>();
-    hit.alignment = std::string();
-  }
-}
-
-auto hits_exit() -> void
-{
-  hits_empty();
-  hit_list.entries = Buffer<hits_entry>();
-}
-
-auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores, db_thread_s & t,
-                long i) -> void
-{
-  struct hits_entry * h = &hit_entry(i);
+  auto & hit_list = results.hits;
+  struct hits_entry * h = &hit_entry(hit_list, i);
 
   db_mapheaders(t, h->seqno, h->seqno);
 
@@ -715,9 +732,9 @@ struct AlignedHit
 };
 
 auto aligned_hit(Parameters const & parameters, ScoreMatrix63 const & scores,
-                 long const i) -> AlignedHit
+                 HitList const & hit_list, long const i) -> AlignedHit
 {
-  auto const & entry = hit_entry(i);
+  auto const & entry = hit_entry(hit_list, i);
   AlignedHit hit;
   hit.symtype = parameters.symtype;
   hit.scores = &scores;
@@ -1269,9 +1286,10 @@ auto xml_print(View<char> const text,
 constexpr std::size_t short_name_length = 35;
 
 // the anchor of a hit: "query_hit_frame_strand..." (numbers and marks)
-auto make_anchor(SymbolType symbol_type, long query_index, long i) -> std::string
+auto make_anchor(HitList const & hit_list, SymbolType symbol_type, long query_index,
+                 long i) -> std::string
 {
-  auto const & hit = hit_entry(i);
+  auto const & hit = hit_entry(hit_list, i);
   auto const sign = [](long const strand) -> char
   {
     return (strand != 0) ? '-' : '+';
@@ -1360,9 +1378,12 @@ enum struct TabularComments : bool { without, with };
 
 auto hits_show_xml_paralign(Parameters const & parameters,
 			    ScoreMatrix63 const & scores,
+			    QueryResults const & results,
 			    ShownHits const & shown,
 			    db_thread_s const & t) -> void
 {
+  auto const & hit_list = results.hits;
+  auto const & statistics = results.statistics;
   /* ParAlign XML */
   
   fprint(out, "\t<paralignOutput>\n");
@@ -1574,12 +1595,12 @@ auto hits_show_xml_paralign(Parameters const & parameters,
   
   for(long i=0; i<shown.descriptions; i++)
   {
-    auto const score = hit_entry(i).score;
-    auto const e = expect_value_of(score);
+    auto const score = hit_entry(hit_list, i).score;
+    auto const e = expect_value_of(statistics, score);
 
-    auto const anchor = make_anchor(query.symtype, run.queryno, i);
+    auto const anchor = make_anchor(hit_list, query.symtype, run.queryno, i);
 
-    auto const deflinetable = db_parse_header(t, make_view(hit_entry(i).header_address), 1);
+    auto const deflinetable = db_parse_header(t, make_view(hit_entry(hit_list, i).header_address), 1);
     auto const parts = hits_defline_split(deflinetable[0].c_str());
 
     fprint(out, "\t\t\t<shortVersionHit>\n");
@@ -1619,31 +1640,31 @@ auto hits_show_xml_paralign(Parameters const & parameters,
     if (parameters.symtype == SymbolType::blastn)
     {
       fprint(out, "\t\t\t\t<shortVersionStrand>");
-      fprint(out, (hit_entry(i).dstrand != 0) ? '-' : '+');
+      fprint(out, (hit_entry(hit_list, i).dstrand != 0) ? '-' : '+');
       fprint(out, "</shortVersionStrand>\n");
     }
     else if (parameters.symtype == SymbolType::blastx)
     {
       fprint(out, "\t\t\t\t<shortVersionFrame>");
-      fprint(out, (hit_entry(i).qstrand != 0) ? '-' : '+');
-      fprint_integer(out, hit_entry(i).qframe+1);
+      fprint(out, (hit_entry(hit_list, i).qstrand != 0) ? '-' : '+');
+      fprint_integer(out, hit_entry(hit_list, i).qframe+1);
       fprint(out, "</shortVersionFrame>\n");
     }
     else if (parameters.symtype == SymbolType::tblastn)
     {
       fprint(out, "\t\t\t\t<shortVersionFrame>");
-      fprint(out, (hit_entry(i).dstrand != 0) ? '-' : '+');
-      fprint_integer(out, hit_entry(i).dframe+1);
+      fprint(out, (hit_entry(hit_list, i).dstrand != 0) ? '-' : '+');
+      fprint_integer(out, hit_entry(hit_list, i).dframe+1);
       fprint(out, "</shortVersionFrame>\n");
     }
     else if (parameters.symtype == SymbolType::tblastx)
     {
       fprint(out, "\t\t\t\t<shortVersionFrame>");
-      fprint(out, (hit_entry(i).qstrand != 0) ? '-' : '+');
-      fprint_integer(out, hit_entry(i).qframe+1);
+      fprint(out, (hit_entry(hit_list, i).qstrand != 0) ? '-' : '+');
+      fprint_integer(out, hit_entry(hit_list, i).qframe+1);
       fprint(out, '/');
-      fprint(out, (hit_entry(i).dstrand != 0) ? '-' : '+');
-      fprint_integer(out, hit_entry(i).dframe+1);
+      fprint(out, (hit_entry(hit_list, i).dstrand != 0) ? '-' : '+');
+      fprint_integer(out, hit_entry(hit_list, i).dframe+1);
       fprint(out, "</shortVersionFrame>\n");
     }
     fprint(out, "\t\t\t\t<shortVersionScore>");
@@ -1663,14 +1684,14 @@ auto hits_show_xml_paralign(Parameters const & parameters,
     for(long i=0; i<shown.alignments; i++)
     {
       
-      auto const anchor = make_anchor(query.symtype, run.queryno, i);
+      auto const anchor = make_anchor(hit_list, query.symtype, run.queryno, i);
       
       fprint(out, "\t\t\t<longVersionHit>\n");
       fprint(out, "\t\t\t\t<longVersionAnchor>");
       fprint(out, make_view(anchor));
       fprint(out, "</longVersionAnchor>\n");
       
-      auto const deflinetable = db_parse_header(t, make_view(hit_entry(i).header_address), 1);
+      auto const deflinetable = db_parse_header(t, make_view(hit_entry(hit_list, i).header_address), 1);
       fprint(out, "\t\t\t\t<linkContainer>\n");
       
       for (auto const & defline : deflinetable)
@@ -1713,8 +1734,8 @@ auto hits_show_xml_paralign(Parameters const & parameters,
         
       fprint(out, "\t\t\t\t</linkContainer>\n");
     
-      auto const dlen = hit_entry(i).dlen;
-      auto const dlennt = hit_entry(i).dlennt;
+      auto const dlen = hit_entry(hit_list, i).dlen;
+      auto const dlennt = hit_entry(hit_list, i).dlennt;
 
       if (parameters.symtype == SymbolType::blastn)
       {
@@ -1738,7 +1759,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
       if (parameters.symtype == SymbolType::blastn)
       {
 	fprint(out, "\t\t\t\t<alignmentMatchLocation>");
-	fprint(out, as_c_string((hit_entry(i).dstrand != 0) ? "Matches on complementary strands." : "Matches on same strands."));
+	fprint(out, as_c_string((hit_entry(hit_list, i).dstrand != 0) ? "Matches on complementary strands." : "Matches on same strands."));
 	fprint(out, "</alignmentMatchLocation>\n");
       }
       else if ((parameters.symtype>=SymbolType::blastx) && (parameters.symtype<=SymbolType::tblastx))
@@ -1749,10 +1770,10 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 	{
 	  fprint(out, "\t\t\t\t\t<longVersionQueryFrame>\n");
 	  fprint(out, "\t\t\t\t\t\t<queryStrand>");
-	  fprint(out, (hit_entry(i).qstrand != 0) ? '-' : '+');
+	  fprint(out, (hit_entry(hit_list, i).qstrand != 0) ? '-' : '+');
 	  fprint(out, "</queryStrand>\n");
 	  fprint(out, "\t\t\t\t\t\t<queryFrame>");
-	  fprint_integer(out, hit_entry(i).qframe+1);
+	  fprint_integer(out, hit_entry(hit_list, i).qframe+1);
 	  fprint(out, "</queryFrame>\n");
 	  fprint(out, "\t\t\t\t\t</longVersionQueryFrame>\n");
 	}
@@ -1761,10 +1782,10 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 	{
 	  fprint(out, "\t\t\t\t\t<longVersionDatabaseFrame>\n");
 	  fprint(out, "\t\t\t\t\t\t<databaseStrand>");
-	  fprint(out, (hit_entry(i).dstrand != 0) ? '-' : '+');
+	  fprint(out, (hit_entry(hit_list, i).dstrand != 0) ? '-' : '+');
 	  fprint(out, "</databaseStrand>\n");
 	  fprint(out, "\t\t\t\t\t\t<databaseFrame>");
-	  fprint_integer(out, hit_entry(i).dframe+1);
+	  fprint_integer(out, hit_entry(hit_list, i).dframe+1);
 	  fprint(out, "</databaseFrame>\n");
 	  fprint(out, "\t\t\t\t\t</longVersionDatabaseFrame>\n");
 	}
@@ -1772,12 +1793,12 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 	fprint(out, "\t\t\t\t</longVersionFrames>\n");
       }
 
-      auto const score = hit_entry(i).score;
-      auto const e = expect_value_of(score);
+      auto const score = hit_entry(hit_list, i).score;
+      auto const e = expect_value_of(statistics, score);
 
     
         
-      auto const hit = aligned_hit(parameters, scores, i);
+      auto const hit = aligned_hit(parameters, scores, hit_list, i);
       auto const alignment = whole_align(hit);
       auto const & counts = alignment.counts;
 
@@ -1890,9 +1911,11 @@ auto show_description_xml(std::string const & description) -> void
 
 auto hits_show_xml(Parameters const & parameters,
 		   ScoreMatrix63 const & scores,
+		   QueryResults const & results,
 		   ShownHits const & shown,
 		   db_thread_s const & t) -> void
 {
+  auto const & hit_list = results.hits;
   /* Simple XML */
   
   fprint(out, "<result>\n");
@@ -1905,12 +1928,12 @@ auto hits_show_xml(Parameters const & parameters,
   
   for(long i=0; i<shown.descriptions; i++)
   {
-    auto const seqno = hit_entry(i).seqno;
-    auto const score = hit_entry(i).score;
+    auto const seqno = hit_entry(hit_list, i).seqno;
+    auto const score = hit_entry(hit_list, i).score;
     // the database sequence length in nucleotides for tblastn and
     // tblastx, as in the other outputs (KI-36)
     long const dlen = ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx)) ?
-      hit_entry(i).dlennt : hit_entry(i).dlen;
+      hit_entry(hit_list, i).dlennt : hit_entry(hit_list, i).dlen;
     
     fprint(out, "    <hit>\n");
     fprint(out, "      <hitno>");
@@ -1926,7 +1949,7 @@ auto hits_show_xml(Parameters const & parameters,
     HeaderLayout layout;
     layout.show_gis = parameters.show_gis;
     layout.escaping = Escaping::xml;
-    db_showheader(t, make_view(hit_entry(i).header_address), layout);
+    db_showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
     fprint(out, "</name>\n");
     fprint(out, "      <len>");
     fprint_integer(out, dlen);
@@ -1939,11 +1962,11 @@ auto hits_show_xml(Parameters const & parameters,
     {
 
         
-      auto const hit = aligned_hit(parameters, scores, i);
+      auto const hit = aligned_hit(parameters, scores, hit_list, i);
       auto const alignment = whole_align(hit);
 
       fprint(out, "      <alignment>");
-      fprint(out, as_c_string(hit_entry(i).alignment.c_str()));
+      fprint(out, as_c_string(hit_entry(hit_list, i).alignment.c_str()));
       fprint(out, "</alignment>\n");
 
       fprint(out, "      <qpos>");
@@ -1976,10 +1999,13 @@ auto hits_show_xml(Parameters const & parameters,
 
 auto hits_show_tsv(Parameters const & parameters,
 		   ScoreMatrix63 const & scores,
+		   QueryResults const & results,
 		   ShownHits const & shown,
 		   TabularComments const comments,
 		   db_thread_s const & t) -> void
 {
+  auto const & hit_list = results.hits;
+  auto const & statistics = results.statistics;
   if (comments == TabularComments::with)
     {
       constexpr char const * ref = "Reference: T. Rognes (2011) Faster Smith-Waterman database searches with inter-sequence SIMD parallelisation, BMC Bioinformatics, 12:221.";
@@ -2011,13 +2037,13 @@ auto hits_show_tsv(Parameters const & parameters,
     HeaderLayout layout;
     layout.show_gis = 1;
     layout.text = DeflineText::identifier;
-    db_showheader(t, make_view(hit_entry(i).header_address), layout);
+    db_showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
     
     
-    auto const hit = aligned_hit(parameters, scores, i);
+    auto const hit = aligned_hit(parameters, scores, hit_list, i);
     auto const counts = count_align(hit);
     
-    auto const score = hit_entry(i).score;
+    auto const score = hit_entry(hit_list, i).score;
     
     fprintf(out, "\t%.2f\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld", 
 	    percentage(counts.identities, counts.aligned),
@@ -2031,9 +2057,9 @@ auto hits_show_tsv(Parameters const & parameters,
     
     if (statistics.available != 0)
     {
-      auto const expect_value = expect_value_of(score);
+      auto const expect_value = expect_value_of(statistics, score);
       fprintf(out, "\t%.2g", expect_value);
-      auto const bits = bit_score_of(score);
+      auto const bits = bit_score_of(statistics, score);
       fprintf(out, "\t%.1f", bits);
     }
     else
@@ -2048,9 +2074,12 @@ auto hits_show_tsv(Parameters const & parameters,
 
 auto hits_show_plain(Parameters const & parameters,
 		     ScoreMatrix63 const & scores,
+		     QueryResults const & results,
 		     ShownHits const & shown,
 		     db_thread_s const & t) -> void
 {
+  auto const & hit_list = results.hits;
+  auto const & statistics = results.statistics;
     if (hit_list.count == 0)
     {
       fprint(out, "\nNo hits.\n");
@@ -2110,8 +2139,8 @@ auto hits_show_plain(Parameters const & parameters,
 
 	if (statistics.available != 0)
 	{
-	  auto const bits = static_cast<long>(floor(bit_score_of(score) + 0.5));
-	  auto const expect_value = expect_value_of(score);
+	  auto const bits = static_cast<long>(floor(bit_score_of(statistics, score) + 0.5));
+	  auto const expect_value = expect_value_of(statistics, score);
 		
 	  fprint(out, ' ');
 	  fprint_integer(out, bits, score_width);
@@ -2137,27 +2166,27 @@ auto hits_show_plain(Parameters const & parameters,
 	layout.indent = alignment_header_indent;
 	layout.linelen = alignment_header_width;
 	layout.maxdeflines = LONG_MAX;
-	db_showheader(t, make_view(hit_entry(i).header_address), layout);
+	db_showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
 	if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
 	{
 	  fprint(out, "          Length = ");
-	  fprint_integer(out, hit_entry(i).dlennt);
+	  fprint_integer(out, hit_entry(hit_list, i).dlennt);
 	  fprint(out, '\n');
 	}
 	else
 	{
 	  fprint(out, "          Length = ");
-	  fprint_integer(out, hit_entry(i).dlen);
+	  fprint_integer(out, hit_entry(hit_list, i).dlen);
 	  fprint(out, '\n');
 	}
 	fprint(out, "\n");
 	      
-	auto const score = hit_entry(i).score;
+	auto const score = hit_entry(hit_list, i).score;
 
 	if (statistics.available != 0)
 	{
-	  auto const bits = bit_score_of(score);
-	  auto const expect_value = expect_value_of(score);
+	  auto const bits = bit_score_of(statistics, score);
+	  auto const expect_value = expect_value_of(statistics, score);
 		
 	  fprintf(out, " Score = %.1lf bits (%ld), Expect = ", bits, score);
 	  hits_show_expect(expect_value);
@@ -2171,7 +2200,7 @@ auto hits_show_plain(Parameters const & parameters,
 	fprint(out, '\n');
 
 
-	auto const hit = aligned_hit(parameters, scores, i);
+	auto const hit = aligned_hit(parameters, scores, hit_list, i);
 	auto const counts = count_align(hit);
 	      
 	fprint(out, " Identities = ");
@@ -2206,31 +2235,31 @@ auto hits_show_plain(Parameters const & parameters,
 	if (parameters.symtype == SymbolType::blastn)
 	{
 	  fprint(out, " Strand = ");
-	  fprint(out, as_c_string((hit_entry(i).dstrand != 0) ? "Plus / Minus" : "Plus / Plus"));
+	  fprint(out, as_c_string((hit_entry(hit_list, i).dstrand != 0) ? "Plus / Minus" : "Plus / Plus"));
 	  fprint(out, '\n');
 	}
 	else if (parameters.symtype == SymbolType::blastx)
 	{
 	  fprint(out, " Frame = ");
-	  fprint(out, (hit_entry(i).qstrand != 0) ? '-':'+');
-	  fprint_integer(out, hit_entry(i).qframe+1);
+	  fprint(out, (hit_entry(hit_list, i).qstrand != 0) ? '-':'+');
+	  fprint_integer(out, hit_entry(hit_list, i).qframe+1);
 	  fprint(out, '\n');
 	}
 	else if (parameters.symtype == SymbolType::tblastn)
 	{
 	  fprint(out, " Frame = ");
-	  fprint(out, (hit_entry(i).dstrand != 0) ? '-':'+');
-	  fprint_integer(out, hit_entry(i).dframe+1);
+	  fprint(out, (hit_entry(hit_list, i).dstrand != 0) ? '-':'+');
+	  fprint_integer(out, hit_entry(hit_list, i).dframe+1);
 	  fprint(out, '\n');
 	}
 	else if (parameters.symtype == SymbolType::tblastx)
 	{
 	  fprint(out, " Frame = ");
-	  fprint(out, (hit_entry(i).qstrand != 0) ? '-' : '+');
-	  fprint_integer(out, hit_entry(i).qframe + 1);
+	  fprint(out, (hit_entry(hit_list, i).qstrand != 0) ? '-' : '+');
+	  fprint_integer(out, hit_entry(hit_list, i).qframe + 1);
 	  fprint(out, " / ");
-	  fprint(out, (hit_entry(i).dstrand != 0) ? '-' : '+');
-	  fprint_integer(out, hit_entry(i).dframe + 1);
+	  fprint(out, (hit_entry(hit_list, i).dstrand != 0) ? '-' : '+');
+	  fprint_integer(out, hit_entry(hit_list, i).dframe + 1);
 	  fprint(out, '\n');
 	}
 
@@ -2300,8 +2329,9 @@ auto hits_show_end(OutputFormat view) -> void
 // scores are kept, before the alignments are computed. The list is
 // sorted by decreasing score. A warning is printed when a hit left out
 // of the full list (-v, -b) has one of these scores
-auto hits_keep_best(Parameters const & parameters) -> void
+auto hits_keep_best(Parameters const & parameters, QueryResults & results) -> void
 {
+  auto & hit_list = results.hits;
   auto const best_scores = parameters.show_best;
   assert(best_scores >= 0);
   if (best_scores == 0)
@@ -2344,8 +2374,10 @@ auto hits_keep_best(Parameters const & parameters) -> void
   fprint(stderr, " best scores are not shown (increase --num_descriptions and --num_alignments)\n");
 }
 
-auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores) -> void
+auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
+               QueryResults const & results) -> void
 {
+  auto const & hit_list = results.hits;
   OutputFormat const view = parameters.view;
 
   // compute number of hits and alignments to actually show
@@ -2358,21 +2390,21 @@ auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores) -> v
 
   if(view == OutputFormat::plain)
   {
-    hits_show_plain(parameters, scores, shown, *t);
+    hits_show_plain(parameters, scores, results, shown, *t);
   }
   else if (view==OutputFormat::xml)
   {
-    hits_show_xml(parameters, scores, shown, *t);
+    hits_show_xml(parameters, scores, results, shown, *t);
   }
   else if ((view==OutputFormat::tabular)||(view==OutputFormat::tabular_with_comments))
   {
     auto const comments = (view == OutputFormat::tabular_with_comments) ?
       TabularComments::with : TabularComments::without;
-    hits_show_tsv(parameters, scores, shown, comments, *t);
+    hits_show_tsv(parameters, scores, results, shown, comments, *t);
   }
   else if (view==OutputFormat::paralign_xml)
   {
-    hits_show_xml_paralign(parameters, scores, shown, *t);
+    hits_show_xml_paralign(parameters, scores, results, shown, *t);
   }
 }
 

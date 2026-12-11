@@ -45,9 +45,11 @@ constexpr std::size_t align_bins = frame_count + 1;
 
 // the distribution of the hits among the alignment threads: chunks of
 // each bin, handed out by align_getwork() under the mutex (local to
-// align_threads())
+// align_threads()), and the results of the query, whose hits are aligned
 struct AlignWork
 {
+  explicit AlignWork(QueryResults & query_results) : results(query_results) {}
+  QueryResults & results;
   std::mutex mutex;
   long maxchunksize = 0;  // the largest chunk: the size of the lists
   std::size_t kernel_bytes = 0;  // the vectors of the query's kernels
@@ -178,7 +180,7 @@ auto align_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 
 	for (auto const hs : chunk_hits)
 	{
-	  auto const hit = hits_gethit(hs);
+	  auto const hit = hits_gethit(work.results, hs);
 
 	  if ((qstrand == hit.strands.qstrand) && (qframe == hit.strands.qframe))
 	  {
@@ -227,7 +229,7 @@ auto align_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 
 	    if (data.scores[i] < matrices.limit_16)
 	    {
-	      hits_enter_align_hint(hitno, bestq, pos);
+	      hits_enter_align_hint(work.results, hitno, bestq, pos);
 	    }
 	  }
 	}
@@ -237,7 +239,7 @@ auto align_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 
   for (auto const hitno : chunk_hits)
   {
-    hits_align(parameters, matrices.score_63, *data.dbt, hitno);
+    hits_align(parameters, matrices.score_63, work.results, *data.dbt, hitno);
   }
 }
 
@@ -256,9 +258,9 @@ auto align_done(search_data & data) -> void
 
 auto align_threads_init(Parameters const & parameters, AlignWork & work) -> void
 {
-  auto const hits = hits_getcount();
+  auto const hits = hits_getcount(work.results);
 
-  work.hits_sorted = hits_sort();
+  work.hits_sorted = hits_sort(work.results);
   work.kernel_bytes = kernel_vector_bytes(longest_query_frame(parameters), parameters.threads);
 
   work.volseqs.fill(0);
@@ -268,7 +270,7 @@ auto align_threads_init(Parameters const & parameters, AlignWork & work) -> void
   auto const aligned = std::min(hits, parameters.alignments);
   for (long i = 0; i < aligned; i++)
   {
-    auto const strands = hits_gethit(i).strands;
+    auto const strands = hits_gethit(work.results, i).strands;
     work.volseqs[frame_index(strands.qstrand, strands.qframe)]++;
   }
   work.volseqs[unaligned_bin] += hits - aligned;
@@ -326,9 +328,10 @@ auto align_worker(Parameters const & parameters, ScoreMatrices const & matrices,
 
 }  // anonymous namespace
 
-auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices) -> void
+auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices,
+                   QueryResults & results) -> void
 {
-  AlignWork work;
+  AlignWork work(results);
   align_threads_init(parameters, work);
 
   std::vector<std::thread> workers;
