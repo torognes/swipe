@@ -299,13 +299,164 @@ struct EndGaps
   long te;
 };
 
+// the two halves of the divide and conquer of diff(): the forward
+// phase scores the first rows of A from the top left corner (HH, EE),
+// the reverse phase the last rows of A from the bottom right corner
+// (XX, YY, passed here as HH and EE), each with the gap open penalty
+// of its end (start_gap: tb or te); HH and EE end as the scores of
+// the last row computed
+enum struct Phase : unsigned char { forward, reverse };
+
+template <Phase phase>
+auto last_rows(AlignmentInput const & input,
+               DiffBlock const & block,
+               long const rows,
+               long const start_gap,
+               Row & HH,
+               Row & EE) -> void
+{
+  long const q = input.gaps.open;
+  long const r = input.gaps.extend;
+  long const a_pos = block.a_pos;
+  long const b_pos = block.b_pos;
+  long const M = block.M;
+  long const N = block.N;
+  long i = 0;
+  long j = 0;
+  long t = 0;
+
+  HH[0] = 0;
+  t = -q;
+  for (j = 1; j <= N; j++)
+    {
+      t -= r;
+      HH[j] = t;
+      EE[j] = t - q;
+    }
+  t = -start_gap;
+  for (i = 1; i <= rows; i++)
+    {
+      long p = HH[0];
+      t -= r;
+      long h = t;
+      HH[0] = t;
+      long f = t - q;
+
+      for (j = 1; j <= N; j++)
+        {
+          f = std::max(f, h - q) - r;
+          EE[j] = std::max(EE[j], HH[j] - q) - r;
+
+          h = p + ((phase == Phase::forward) ?
+                   substitution_score(input, a_pos + i - 1, b_pos + j - 1) :
+                   substitution_score(input, a_pos + M - i, b_pos + N - j));
+
+          h = std::max({h, f, EE[j]});
+          p = HH[j];
+          HH[j] = h;
+        }
+    }
+  EE[0] = HH[0];
+}
+
+// diff() of a block of one residue of A (M == 1) against N > 0
+// residues of B
+auto diff_one(aligner_info & info,
+              AlignmentInput const & input,
+              DiffBlock const & block,
+              EndGaps const ends) -> void
+{
+  long const q = input.gaps.open;
+  long const r = input.gaps.extend;
+  long const a_pos = block.a_pos;
+  long const b_pos = block.b_pos;
+  long const N = block.N;
+  long const tb = ends.tb;
+  long const te = ends.te;
+
+  // Conversion (1 char from A, N chars from B)
+
+  // tb = gap open penalty on extreme left
+  // te = gap open penalty on extreme right
+  // tb = 0 or q depending on whether a gap is already open on left of B
+  // te = 0 or q depending on whether a gap is already open on right of B
+
+  long MaxScore = 0;
+  long J = 0;
+
+  if (tb <= te)
+    {
+      // Delete 1 from A, Insert N from B
+      // A----
+      // -BBBB
+
+      MaxScore = - tb - ((1 + N) * r) - q;
+      J = -1;
+    }
+  else
+    {
+      // Insert N from B, Delete 1 from A
+      // ----A
+      // BBBB-
+
+      MaxScore = - q - ((1 + N) * r) - te;
+      J = N;
+    }
+
+  for (long j = 0; j < N; j++)
+    {
+      // Insert J from B, replace 1, insert rest of B
+      // -A--
+      // BBBB
+
+      long Score = substitution_score(input, a_pos, b_pos + j) - (r * (N-1));
+
+      if (j > 0)
+      {
+        Score -= q;
+      }
+      if (j < N - 1)
+      {
+        Score -= q;
+      }
+
+      if (Score > MaxScore)
+        {
+          MaxScore = Score;
+          J = j;
+        }
+    }
+
+  if (J == -1)
+    {
+      delete_a(info, 1);
+      insert_b(info, N);
+    }
+  else if (J == N)
+    {
+      insert_b(info, N);
+      delete_a(info, 1);
+    }
+  else
+    {
+      if (J > 0)
+      {
+        insert_b(info, J);
+      }
+      match(info);
+      if (J < N - 1)
+      {
+        insert_b(info, N - 1 - J);
+      }
+    }
+}
+
 auto diff(aligner_info & info,
 	  AlignmentInput const & input,
 	  DiffBlock const & block,
 	  EndGaps const ends) -> void
 {
   long const q = input.gaps.open;
-  long const r = input.gaps.extend;
   long const a_pos = block.a_pos;
   long const b_pos = block.b_pos;
   long const M = block.M;
@@ -326,163 +477,26 @@ auto diff(aligner_info & info,
     }
   else if (M == 1)
     {
-      // Conversion (1 char from A, N chars from B)
-
-      // tb = gap open penalty on extreme left
-      // te = gap open penalty on extreme right
-      // tb = 0 or q depending on whether a gap is already open on left of B
-      // te = 0 or q depending on whether a gap is already open on right of B
-
-      long MaxScore = 0;
-      long J = 0;
-
-      if (tb <= te)
-	{
-	  // Delete 1 from A, Insert N from B
-	  // A----
-	  // -BBBB
-
-	  MaxScore = - tb - ((1 + N) * r) - q;
-	  J = -1;
-	}
-      else
-	{
-	  // Insert N from B, Delete 1 from A
-	  // ----A
-	  // BBBB-
-
-	  MaxScore = - q - ((1 + N) * r) - te;
-	  J = N;
-	}
-
-      for (long j = 0; j < N; j++)
-	{
-	  // Insert J from B, replace 1, insert rest of B
-	  // -A--
-	  // BBBB
-
-	  long Score = substitution_score(input, a_pos, b_pos + j) - (r * (N-1));
-
-	  if (j > 0)
-	  {
-	    Score -= q;
-	  }
-	  if (j < N - 1)
-	  {
-	    Score -= q;
-	  }
-
-	  if (Score > MaxScore)
-	    {
-	      MaxScore = Score;
-	      J = j;
-	    }
-	}
-
-      if (J == -1)
-	{
-	  delete_a(info, 1);
-	  insert_b(info, N);
-	}
-      else if (J == N)
-	{
-	  insert_b(info, N);
-	  delete_a(info, 1);
-	}
-      else
-	{
-	  if (J > 0)
-	  {
-	    insert_b(info, J);
-	  }
-	  match(info);
-	  if (J < N - 1)
-	  {
-	    insert_b(info, N - 1 - J);
-	  }
-	}
+      diff_one(info, input, block, ends);
     }
   else
     {
 
       long const I = M/2;
-      long i = 0;
       long j = 0;
-      long t = 0;
 
       // Compute HH & EE in forward phase with tb
 
       Row HH(N + 1);
       Row EE(N + 1);
-
-      HH[0] = 0;
-      t = -q;
-      for (j = 1; j <= N; j++)
-	{
-	  t -= r;
-	  HH[j] = t;
-	  EE[j] = t - q;
-	}
-      t = -tb;
-      for (i = 1; i <= I; i++)
-	{
-	  long p = HH[0];
-	  t -= r;
-	  long h = t;
-	  HH[0] = t;
-	  long f = t - q;
-
-	  for (j = 1; j <= N; j++)
-	    {
-	      f = std::max(f, h - q) - r;
-	      EE[j] = std::max(EE[j], HH[j] - q) - r;
-
-	      h = p + substitution_score(input, a_pos + i - 1, b_pos + j - 1);
-
-	      h = std::max({h, f, EE[j]});
-	      p = HH[j];
-	      HH[j] = h;
-	    }
-	}
-      EE[0] = HH[0];
+      last_rows<Phase::forward>(input, block, I, tb, HH, EE);
 
 
       // Compute XX & YY in reverse phase with te
 
       Row XX(N + 1);
       Row YY(N + 1);
-
-      XX[0] = 0;
-      t = -q;
-      for (j = 1; j <= N; j++)
-	{
-	  t -= r;
-	  XX[j] = t;
-	  YY[j] = t - q;
-	}
-
-      t = -te;
-      for (i = 1; i <= M-I; i++)
-	{
-	  long p = XX[0];
-	  t -= r;
-	  long h = t;
-	  XX[0] = t;
-	  long f = t - q;
-
-	  for (j = 1; j <= N; j++)
-	    {
-	      f = std::max(f, h - q) - r;
-	      YY[j] = std::max(YY[j], XX[j] - q) - r;
-
-	      h = p + substitution_score(input, a_pos + M - i, b_pos + N - j);
-
-	      h = std::max({h, f, YY[j]});
-	      p = XX[j];
-	      XX[j] = h;
-	    }
-	}
-      YY[0] = XX[0];
+      last_rows<Phase::reverse>(input, block, M - I, te, XX, YY);
 
 
 
