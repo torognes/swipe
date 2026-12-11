@@ -180,7 +180,8 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices) -> void
 
   run.compute7 = 0;
 
-  //  totalhits = 0;
+  // totalhits (-m 99 <totalCount>) starts from zero in the new hit
+  // list of each query (hits_init(), KI-47)
 
   auto search_plan = prepare_search(parameters);
 
