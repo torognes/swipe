@@ -26,7 +26,8 @@
 // Prints the results of every vector operation of the 128-bit kernels
 // (arch/intrinsics_to_functions.h) on many inputs: every pair of
 // 8-bit lanes, edge and pseudo-random 16-bit lanes. Built twice, once
-// with the x86-64 intrinsics and once with the portable operations
+// with the native intrinsics (x86-64 or aarch64 NEON) and once with the
+// portable operations
 // (-DSWIPE_ARCH_GENERIC), the two outputs must be identical: see
 // generic_operations.sh.
 
