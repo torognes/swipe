@@ -139,12 +139,12 @@ constexpr std::int64_t default_effdbsize = 0;
 // the score matrix or of the symbol type); gapopenextend is derived
 struct Parameters
 {
-  char * progname = nullptr;
+  char const * progname = nullptr;
   char const * matrixname = "";
   char const * databasename = default_databasename;
   char const * queryname = default_queryname;
-  char * taxidfilename = nullptr;
-  char * outfile = nullptr;
+  char const * taxidfilename = nullptr;
+  char const * outfile = nullptr;
   double expect = default_expect;
   double minexpect = default_minexpect;
   long alignments = default_alignments;
