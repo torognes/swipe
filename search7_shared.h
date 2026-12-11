@@ -34,7 +34,7 @@
 #ifndef SWIPE_SEARCH7_SHARED_H
 #define SWIPE_SEARCH7_SHARED_H
 
-#include "swipe.h"  // BYTE, channels_7, vector_bytes, db_getsequence, entry_seqno, ...
+#include "swipe.h"  // BYTE, channels_7, vector_bytes, blastdb::getsequence, entry_seqno, ...
 #include "arch/intrinsics_to_functions.h"  // v128_t, v_load, v_store, v_dup_i8
 #include "align_cells.h"  // Ops_7, align_cells(), GapVectors, No_mask, Mask
 #include "view.h"  // View
@@ -70,7 +70,7 @@ inline auto search7_blocks(BuildProfile const & build_profile,
                            BYTE const * score_matrix,
                            BYTE * dprofile,
                            BYTE * hearray,
-                           db_thread_s & dbt,
+                           blastdb::SequenceReader & dbt,
                            long sequences,
                            long const * seqnos,
                            long * scores,
@@ -187,7 +187,7 @@ inline auto search7_blocks(BuildProfile const & build_profile,
         long const seqnosf = seqnos[next_id];
 
         View<char> const sequence =
-          db_getsequence(dbt, entry_seqno(seqnosf), entry_where(seqnosf), c);
+          blastdb::getsequence(dbt, entry_seqno(seqnosf), entry_where(seqnosf), c);
 		      
         // printf("Seqno: %ld Address: %p\n", seqno, address);
         d_begin[c] = reinterpret_cast<BYTE const *>(sequence.begin());

@@ -253,6 +253,7 @@ lines is set by
 .BR \-b ,
 not by
 .BR \-v .
+The BLAST XML output (\-m 5) also reports the aligned hits only.
 .TP
 .BI \-\-show_best\fB\~ "positive integer or zero"
 report only the hits that have one of the best raw scores: with 1,
@@ -285,6 +286,26 @@ output format (default is 0):
 0
 plain text, similar to NCBI BLAST's pairwise output: the search
 parameters, the list of hits, then their alignments;
+.TP
+5
+BLAST XML, as NCBI BLAST+'s
+.BR "\-outfmt 5"
+(the NCBI_BlastOutput.dtd document type), read by Biopython and other
+BLAST XML parsers: one
+.I <Iteration>
+element per query, holding the aligned hits only (see
+.BR \-b ),
+each a
+.I <Hit>
+with one
+.IR <Hsp> .
+The program is named as in BLAST (blastn, blastp, blastx, tblastn,
+tblastx), the queries are numbered Query_1, Query_2, etc.
+A database sequence found on two strands or in two frames is
+reported as two hits.
+Every hit has a bit score and an E-value: this format is a fatal error
+when no statistical parameters are available for the scoring system
+(as with \-p 5);
 .TP
 7
 simple XML: one

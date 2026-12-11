@@ -331,8 +331,6 @@ e  -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
 
 }  // anonymous namespace
 
-ScoreMatrices score_matrices;
-
 // anonymous namespace: limit visibility and usage to this translation unit
 namespace {
 
@@ -378,7 +376,7 @@ enum struct MatrixLine
 // one line of a score matrix (NUL-terminated), whether it comes from a
 // file or from a built-in matrix string
 auto parse_matrix_line(char const * line, std::array<signed char, byte_values> const & map,
-                       MatrixColumns & columns) -> MatrixLine
+                       MatrixColumns & columns, ScoreMatrix63 & scores) -> MatrixLine
 {
       char const * p = line;
       char c = *p;
@@ -436,7 +434,7 @@ auto parse_matrix_line(char const * line, std::array<signed char, byte_values> c
 	      auto const width = static_cast<int>(score_matrix_width);
 	      if ((a >= 0) && (b >= 0) && (a < width) && (b < width))
 	      {
-		score_matrices.score_63[score_matrix_cell(static_cast<std::size_t>(a), static_cast<std::size_t>(b))] = sc;
+		scores[score_matrix_cell(static_cast<std::size_t>(a), static_cast<std::size_t>(b))] = sc;
 	      }
 
 	    }
@@ -445,7 +443,8 @@ auto parse_matrix_line(char const * line, std::array<signed char, byte_values> c
   return MatrixLine::accepted;
 }
 
-auto score_matrix_read_file(Parameters const & parameters, char const * matrix) -> void
+auto score_matrix_read_file(Parameters const & parameters, char const * matrix,
+                            ScoreMatrix63 & scores) -> void
 {
   std::array<char, line_buffer_size> line {{}};
   MatrixColumns columns;
@@ -463,7 +462,7 @@ auto score_matrix_read_file(Parameters const & parameters, char const * matrix) 
   while(fgets(line.data(), static_cast<int>(line.size()), fp) != nullptr)
     {
       line_number++;
-      if (parse_matrix_line(line.data(), map, columns) == MatrixLine::second_header)
+      if (parse_matrix_line(line.data(), map, columns, scores) == MatrixLine::second_header)
       {
         std::string const message = "Unexpected header line on line " +
           std::to_string(line_number) + " of score matrix file " + matrix + ".";
@@ -474,7 +473,8 @@ auto score_matrix_read_file(Parameters const & parameters, char const * matrix) 
   static_cast<void>(fclose(fp));  // an input file
 }
 
-auto score_matrix_read_string(Parameters const & parameters, char const * matrix) -> void
+auto score_matrix_read_string(Parameters const & parameters, char const * matrix,
+                              ScoreMatrix63 & scores) -> void
 {
   std::array<char, line_buffer_size> line {{}};
   MatrixColumns columns;
@@ -506,7 +506,7 @@ auto score_matrix_read_string(Parameters const & parameters, char const * matrix
       line[linelen] = 0;
 
       // the built-in matrices have a single header line
-      MatrixLine const found = parse_matrix_line(line.data(), map, columns);
+      MatrixLine const found = parse_matrix_line(line.data(), map, columns, scores);
       assert(found == MatrixLine::accepted);
       static_cast<void>(found);  // read by assert() only
 
@@ -522,9 +522,10 @@ auto score_matrix_read_string(Parameters const & parameters, char const * matrix
 }
 
 
-auto score_matrix_read(Parameters const & parameters) -> void
+auto score_matrix_read(Parameters const & parameters) -> ScoreMatrices
 {
-  score_matrices.score_63.fill(-1);
+  ScoreMatrices matrices;
+  matrices.score_63.fill(-1);
   
   if (parameters.symtype == SymbolType::blastn)
   {
@@ -533,58 +534,58 @@ auto score_matrix_read(Parameters const & parameters) -> void
     {
       for (std::size_t b = 1; b < nucleotide_codes; b++)
       {
-	score_matrices.score_63[score_matrix_cell(a, b)] = ((a == b) ? parameters.matchscore : parameters.mismatchscore);
+	matrices.score_63[score_matrix_cell(a, b)] = ((a == b) ? parameters.matchscore : parameters.mismatchscore);
       }
     }
   }
   else if (strcasecmp(parameters.matrixname, "blosum45") == 0)
   {
-    score_matrix_read_string(parameters, mat_blosum45);
+    score_matrix_read_string(parameters, mat_blosum45, matrices.score_63);
   }
   else if (strcasecmp(parameters.matrixname, "blosum50") == 0)
   {
-    score_matrix_read_string(parameters, mat_blosum50);
+    score_matrix_read_string(parameters, mat_blosum50, matrices.score_63);
   }
   else if (strcasecmp(parameters.matrixname, "blosum62") == 0)
   {
-    score_matrix_read_string(parameters, mat_blosum62);
+    score_matrix_read_string(parameters, mat_blosum62, matrices.score_63);
   }
   else if (strcasecmp(parameters.matrixname, "blosum80") == 0)
   {
-    score_matrix_read_string(parameters, mat_blosum80);
+    score_matrix_read_string(parameters, mat_blosum80, matrices.score_63);
   }
   else if (strcasecmp(parameters.matrixname, "blosum90") == 0)
   {
-    score_matrix_read_string(parameters, mat_blosum90);
+    score_matrix_read_string(parameters, mat_blosum90, matrices.score_63);
   }
   else if (strcasecmp(parameters.matrixname, "pam30") == 0)
   {
-    score_matrix_read_string(parameters, mat_pam30);
+    score_matrix_read_string(parameters, mat_pam30, matrices.score_63);
   }
   else if (strcasecmp(parameters.matrixname, "pam70") == 0)
   {
-    score_matrix_read_string(parameters, mat_pam70);
+    score_matrix_read_string(parameters, mat_pam70, matrices.score_63);
   }
   else if (strcasecmp(parameters.matrixname, "pam250") == 0)
   {
-    score_matrix_read_string(parameters, mat_pam250);
+    score_matrix_read_string(parameters, mat_pam250, matrices.score_63);
   }
   else if (strcasecmp(parameters.matrixname, "identity_5_1") == 0)
   {
-    score_matrix_read_string(parameters, mat_identity_5_1);
+    score_matrix_read_string(parameters, mat_identity_5_1, matrices.score_63);
   }
   else
   {
-    score_matrix_read_file(parameters, parameters.matrixname);
+    score_matrix_read_file(parameters, parameters.matrixname, matrices.score_63);
   }
 
   // the highest and lowest scores start from -100 and 100 (so hi is at
   // least -100 and lo at most 100)
   constexpr long score_bounds_start = 100;
-  static_assert(std::tuple_size<decltype(score_matrices.score_63)>::value == score_matrix_size,
+  static_assert(std::tuple_size<decltype(matrices.score_63)>::value == score_matrix_size,
                 "the whole score matrix");
-  auto const extremes = std::minmax_element(score_matrices.score_63.begin(),
-                                            score_matrices.score_63.end());
+  auto const extremes = std::minmax_element(matrices.score_63.begin(),
+                                            matrices.score_63.end());
   long const lo = std::min(*extremes.first, score_bounds_start);
   long const hi = std::max(*extremes.second, -score_bounds_start);
 
@@ -594,8 +595,8 @@ auto score_matrix_read(Parameters const & parameters) -> void
   // stage
   constexpr long score_range_7 = 128;
   constexpr long score_range_16 = 65536;
-  score_matrices.limit_7  = score_range_7 - hi;
-  score_matrices.limit_16 = score_range_16 - hi;
+  matrices.limit_7  = score_range_7 - hi;
+  matrices.limit_16 = score_range_16 - hi;
 
   // the 16-bit engine uses signed 16-bit scores and gap penalties:
   // when a score or a gap penalty does not fit (KI-13), it is not used
@@ -605,14 +606,14 @@ auto score_matrix_read(Parameters const & parameters) -> void
   long const min_16 = std::numeric_limits<short>::min();
   if ((hi > max_16) or (lo < min_16) or (parameters.gapopenextend > max_16))
   {
-    score_matrices.limit_16 = 0;
+    matrices.limit_16 = 0;
   }
 
   for (std::size_t a = 0; a < score_matrix_width; a++)
   {
     for (std::size_t b = 0; b < score_matrix_width; b++)
     {
-      long const sc = score_matrices.score_63[score_matrix_cell(a, b)];
+      long const sc = matrices.score_63[score_matrix_cell(a, b)];
       
       // the 7-bit engine uses signed bytes: scores are clamped to
       // [-128, 127] (KI-12). This is exact: 7-bit scores are in [0,
@@ -622,17 +623,19 @@ auto score_matrix_read(Parameters const & parameters) -> void
       // C++17 refactoring: std::clamp
       long const sc_7 = std::max<long>(std::numeric_limits<signed char>::min(),
                                        std::min<long>(sc, std::numeric_limits<signed char>::max()));
-      score_matrices.score_7.data() [score_matrix_cell(a, b)] = static_cast<char>(sc_7);
-      score_matrices.score_7t[score_matrix_cell(b, a)] = static_cast<char>(sc_7);
-      score_matrices.score_16[score_matrix_cell(a, b)] = static_cast<short>(sc);
+      matrices.score_7.data() [score_matrix_cell(a, b)] = static_cast<char>(sc_7);
+      matrices.score_7t[score_matrix_cell(b, a)] = static_cast<char>(sc_7);
+      matrices.score_16[score_matrix_cell(a, b)] = static_cast<short>(sc);
     }
   }
+
+  return matrices;
 }
 
 }  // anonymous namespace
 
-auto score_matrix_init(Parameters const & parameters) -> void
+auto score_matrix_init(Parameters const & parameters) -> ScoreMatrices
 {
-  score_matrix_read(parameters);
+  return score_matrix_read(parameters);
 }
 

@@ -29,7 +29,7 @@
 #include <array>
 #include <cassert>
 #include <cstddef>  // std::ptrdiff_t, std::size_t
-#include <functional>  // std::cref
+#include <functional>  // std::cref, std::ref
 #include <iterator>  // std::begin, std::end, std::next
 #include <mutex>  // std::mutex, std::lock_guard
 #include <thread>
@@ -44,9 +44,16 @@ constexpr std::size_t unaligned_bin = frame_count;
 constexpr std::size_t align_bins = frame_count + 1;
 
 // the distribution of the hits among the alignment threads: chunks of
-// each bin, handed out by align_getwork() under the mutex
+// each bin, handed out by align_getwork() under the mutex (local to
+// align_threads()), and the results of the query, whose hits are aligned
 struct AlignWork
 {
+  AlignWork(Database const & searched, Query const & searched_query,
+            QueryResults & query_results) :
+    database(searched), query(searched_query), results(query_results) {}
+  Database const & database;  // read by the threads
+  Query const & query;  // whose hits are aligned
+  QueryResults & results;
   std::mutex mutex;
   long maxchunksize = 0;  // the largest chunk: the size of the lists
   std::size_t kernel_bytes = 0;  // the vectors of the query's kernels
@@ -57,29 +64,29 @@ struct AlignWork
   std::array<long, align_bins> volchunks {{}};  // the chunks left in each bin
 };
 
-AlignWork align_work;
-
-auto align_init(Parameters const & parameters, search_data & data) -> void
+auto align_init(Parameters const & parameters, AlignWork const & work,
+                search_data & data) -> void
 {
-  data.dbt = db_thread_create();
+  data.dbt = blastdb::make_reader(work.database);
 
-  std::generate(std::begin(data.dbta), std::end(data.dbta), db_thread_create);
+  std::generate(std::begin(data.dbta), std::end(data.dbta),
+                [&work]() -> blastdb::SequenceReaderPtr { return blastdb::make_sequence_reader(work.database); });
 
   data.dprofile.resize(profile_bytes);
   // a symbol's row in the score profile of search16s(): 1 database
   // residue x 16 bytes of lanes (32 bytes with AVX2)
-  auto const kernel_bytes = align_work.kernel_bytes;
-  long const hearraylen = query_tables_init(parameters, data,
+  auto const kernel_bytes = work.kernel_bytes;
+  long const hearraylen = query_tables_init(parameters, work.query, data,
                                             static_cast<std::ptrdiff_t>(kernel_bytes),
                                             data.qtable);
-  assert(hearraylen == longest_query_frame(parameters));
+  assert(hearraylen == longest_query_frame(parameters, work.query));
 
   //  fprintf(out, "hearray length = %ld\n", hearraylen);
 
   data.hearray.resize(static_cast<std::size_t>(hearraylen) *
                       hearray_row_bytes_of(kernel_bytes));
 
-  auto const listsize = static_cast<std::size_t>(align_work.maxchunksize);
+  auto const listsize = static_cast<std::size_t>(work.maxchunksize);
   //  if ((symtype == 3) || (symtype == 4))
   //    listsize *= 6;
 
@@ -160,11 +167,12 @@ struct HitChunk
   long last;
 };
 
-auto align_chunk(Parameters const & parameters, search_data & data, HitChunk const chunk) -> void
+auto align_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
+                 AlignWork const & work, search_data & data, HitChunk const chunk) -> void
 {
   long const hitfirst = chunk.first;
   long const hitlast = chunk.last;
-  auto const chunk_hits = make_view(align_work.hits_sorted)
+  auto const chunk_hits = make_view(work.hits_sorted)
     .subspan(static_cast<std::size_t>(hitfirst), static_cast<std::size_t>(hitlast - hitfirst + 1));
   if (hitlast < parameters.alignments)
   {
@@ -177,7 +185,7 @@ auto align_chunk(Parameters const & parameters, search_data & data, HitChunk con
 
 	for (auto const hs : chunk_hits)
 	{
-	  auto const hit = hits_gethit(hs);
+	  auto const hit = hits_gethit(work.results, hs);
 
 	  if ((qstrand == hit.strands.qstrand) && (qframe == hit.strands.qframe))
 	  {
@@ -203,7 +211,7 @@ auto align_chunk(Parameters const & parameters, search_data & data, HitChunk con
 	  search16s_dispatch(reinterpret_cast<WORD**>(qtable),
 			     static_cast<WORD>(parameters.gapopenextend),
 			     static_cast<WORD>(parameters.gapextend),
-			     score_matrices,
+			     matrices,
 			     buffer_as<WORD>(data.dprofile),
 			     buffer_as<WORD>(data.hearray),
 			     data.dbta.data(),
@@ -213,7 +221,7 @@ auto align_chunk(Parameters const & parameters, search_data & data, HitChunk con
 			     data.bestpos.data(),
 			     data.bestq.data(),
 			     static_cast<int>(qlen),
-			     align_work.kernel_bytes);
+			     work.kernel_bytes);
 	
 	  for (std::size_t i = 0; i < data.start_count; i++)
 	  {
@@ -224,9 +232,9 @@ auto align_chunk(Parameters const & parameters, search_data & data, HitChunk con
 	  
 	    long const hitno = data.start_hits[i];
 
-	    if (data.scores[i] < score_matrices.limit_16)
+	    if (data.scores[i] < matrices.limit_16)
 	    {
-	      hits_enter_align_hint(hitno, bestq, pos);
+	      hits_enter_align_hint(work.results, hitno, bestq, pos);
 	    }
 	  }
 	}
@@ -236,7 +244,7 @@ auto align_chunk(Parameters const & parameters, search_data & data, HitChunk con
 
   for (auto const hitno : chunk_hits)
   {
-    hits_align(parameters, *data.dbt, hitno);
+    hits_align(parameters, matrices.score_63, work.results, data.dbt, hitno);
   }
 }
 
@@ -248,80 +256,76 @@ auto align_done(search_data & data) -> void
     db_thread.reset();
   }
 
-  data.dbt.reset();
+  data.dbt = blastdb::Reader();
 }
 
 
 
-auto align_threads_init(Parameters const & parameters) -> void
+auto align_threads_init(Parameters const & parameters, AlignWork & work) -> void
 {
-  auto const hits = hits_getcount();
+  auto const hits = hits_getcount(work.results);
 
-  align_work.hits_sorted = hits_sort();
-  align_work.kernel_bytes = kernel_vector_bytes(longest_query_frame(parameters), parameters.threads);
+  work.hits_sorted = hits_sort(work.results);
+  work.kernel_bytes = kernel_vector_bytes(longest_query_frame(parameters, work.query), parameters.threads);
 
-  align_work.volseqs.fill(0);
+  work.volseqs.fill(0);
 
   // the first hits (up to the number of alignments) are binned per
   // query strand and frame, the others in the unaligned bin
   auto const aligned = std::min(hits, parameters.alignments);
   for (long i = 0; i < aligned; i++)
   {
-    auto const strands = hits_gethit(i).strands;
-    align_work.volseqs[frame_index(strands.qstrand, strands.qframe)]++;
+    auto const strands = hits_gethit(work.results, i).strands;
+    work.volseqs[frame_index(strands.qstrand, strands.qframe)]++;
   }
-  align_work.volseqs[unaligned_bin] += hits - aligned;
+  work.volseqs[unaligned_bin] += hits - aligned;
 
-  align_work.maxchunksize = calc_chunks(make_view(align_work.volseqs),
-                                        align_work.volchunks.data(),
-                                        {parameters.threads, static_cast<long>(align_work.kernel_bytes / sizeof(WORD))});
+  work.maxchunksize = calc_chunks(make_view(work.volseqs),
+                                  work.volchunks.data(),
+                                  {parameters.threads, static_cast<long>(work.kernel_bytes / sizeof(WORD))});
 
-  align_work.alignedhits = 0;
-  align_work.volnext = 0;
+  work.alignedhits = 0;
+  work.volnext = 0;
 
-  align_work.volnext = next_bin_with_chunks(make_view(align_work.volchunks), align_work.volnext);
+  work.volnext = next_bin_with_chunks(make_view(work.volchunks), work.volnext);
 }
 
-auto align_threads_done() -> void
-{
-  align_work.hits_sorted = Buffer<long>();
-}
-
-auto align_getwork(long * first, long * last) -> int
+auto align_getwork(AlignWork & work, long * first, long * last) -> int
 {
   int status = 0;
 
-  std::lock_guard<std::mutex> const lock(align_work.mutex);
-  if (align_work.volnext < align_bins)
+  std::lock_guard<std::mutex> const lock(work.mutex);
+  if (work.volnext < align_bins)
   {
-    long const seqcount = align_work.volseqs[align_work.volnext];
-    long const chunks = align_work.volchunks[align_work.volnext];
+    long const seqcount = work.volseqs[work.volnext];
+    long const chunks = work.volchunks[work.volnext];
     long const chunksize = ((seqcount+chunks-1) / chunks);
 
-    * first = align_work.alignedhits;
-    * last = align_work.alignedhits + chunksize - 1;
+    * first = work.alignedhits;
+    * last = work.alignedhits + chunksize - 1;
 
-    align_work.alignedhits += chunksize;
+    work.alignedhits += chunksize;
     status = 1;
 
-    align_work.volseqs[align_work.volnext] -= chunksize;
-    align_work.volchunks[align_work.volnext]--;
+    work.volseqs[work.volnext] -= chunksize;
+    work.volchunks[work.volnext]--;
 
-    align_work.volnext = next_bin_with_chunks(make_view(align_work.volchunks), align_work.volnext);
+    work.volnext = next_bin_with_chunks(make_view(work.volchunks), work.volnext);
   }
   return status;
 }
 
-auto align_worker(Parameters const & parameters) -> void
+auto align_worker(Parameters const & parameters, ScoreMatrices const & matrices,
+                  AlignWork & work) -> void
 {
   search_data sd;
-  align_init(parameters, sd);
+  align_init(parameters, work, sd);
 
   long i = 0;
   long j = 0;
-  while (align_getwork(&i, &j) != 0)
+  while (align_getwork(work, &i, &j) != 0)
   {
-    align_chunk(parameters, sd, {i, j});
+    align_chunk(parameters, matrices, work, sd, {i, j});
   }
 
   align_done(sd);
@@ -329,20 +333,21 @@ auto align_worker(Parameters const & parameters) -> void
 
 }  // anonymous namespace
 
-auto align_threads(Parameters const & parameters) -> void
+auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices,
+                   Database const & database, Query const & query,
+                   QueryResults & results) -> void
 {
-  align_threads_init(parameters);
+  AlignWork work(database, query, results);
+  align_threads_init(parameters, work);
 
   std::vector<std::thread> workers;
   workers.reserve(static_cast<std::size_t>(parameters.threads));
   for (long t = 0; t < parameters.threads; t++)
   {
-    workers.emplace_back(align_worker, std::cref(parameters));
+    workers.emplace_back(align_worker, std::cref(parameters), std::cref(matrices), std::ref(work));
   }
   for (auto & worker_thread : workers)
   {
     worker_thread.join();
   }
-
-  align_threads_done();
 }

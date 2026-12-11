@@ -34,7 +34,7 @@ _swipe() {
         '(-c --min_score)'{-c,--min_score}'[minimum raw score of sequences to show]:score:' \
         '(-u --max_score)'{-u,--max_score}'[maximum raw score of sequences to show]:score:' \
         '(-a --num_threads)'{-a,--num_threads}'[number of threads to use]:threads:' \
-        '(-m --outfmt)'{-m,--outfmt}'[output format]:format:((0\:plain 7\:XML 8\:tabular 9\:tabular\ with\ comments 99\:ParAlign\ XML))' \
+        '(-m --outfmt)'{-m,--outfmt}'[output format]:format:((0\:plain 5\:BLAST\ XML 7\:XML 8\:tabular 9\:tabular\ with\ comments 99\:ParAlign\ XML))' \
         '(-I --show_gis)'{-I,--show_gis}'[show gi numbers in results]' \
         '(-p --symtype)'{-p,--symtype}'[symbol type (search type)]:type:(blastn blastp blastx tblastn tblastx sound)' \
         '(-S --strand)'{-S,--strand}'[query strands to search]:strands:(plus minus both)' \

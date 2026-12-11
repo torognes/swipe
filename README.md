@@ -37,9 +37,10 @@ The search type is chosen with `-p`: blastn (`-p 0`, nucleotide
 query and database), blastp (`-p 1`, the default), blastx (`-p 2`,
 translated query), tblastn (`-p 3`, translated database), tblastx
 (`-p 4`, both translated). The output format is chosen with `-m`: plain
-text (`-m 0`, the default, similar to BLAST's), XML (`-m 7`), tabular
-(`-m 8`, the 12 columns of BLAST's `-m 8`, or `-m 9` with comment
-lines).
+text (`-m 0`, the default, similar to BLAST's), BLAST XML (`-m 5`,
+as BLAST+'s `-outfmt 5`, read by Biopython and other BLAST parsers),
+XML (`-m 7`), tabular (`-m 8`, the 12 columns of BLAST's `-m 8`, or
+`-m 9` with comment lines).
 
 Use `swipe -h` to get a short help, or see the [manual
 page](https://github.com/torognes/swipe/blob/master/man/swipe.1) (`man

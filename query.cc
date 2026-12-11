@@ -98,8 +98,6 @@ std::array<signed char, byte_values> const map_ncbi_nt16 {{
 
 std::array<char, nucleotide_codes> const ntcompl {{ 0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15 }};
 
-TranslationTables translation_tables;
-
 std::array<char const *, gencode_count> const gencode_names {{
     "Standard Code",
     "Vertebrate Mitochondrial Code",
@@ -165,7 +163,19 @@ char const * const sym_ncbi_nt16u = "-ACMGRSVTWYHKDBN################";
 char const * const sym_ncbi_aa    = "-ABCDEFGHIKLMNPQRSTVWXYZU*OJ####";
 char const * const sym_sound      = "-ABCDEFGHIJKLMNOPQRSTUVWXYZabcde";
 
-struct query_s query;
+struct QueryReader
+{
+  SymbolType symtype {};
+  char const * sym = nullptr;  // the symbols of the residues
+  QueryStrands strands {};
+  // the codon translation table of the genetic code of the query (-Q)
+  std::array<char, translation_table_size> translation {{}};
+
+  FILE * input = nullptr;  // the query file (stdin with "-")
+  // next line of the query file, with its end-of-line character (an
+  // empty string means the end of the file)
+  std::string line;
+};
 
 namespace {
 
@@ -186,66 +196,73 @@ auto read_line(std::FILE * const fp, std::string & line) -> void
     }
 }
 
+// the same for the query (-Q), into a buffer resized to fit
+auto translate(View<char> const sequence, StrandFrame const where,
+	       std::array<char, translation_table_size> const & table,
+	       Buffer<char> & protein) -> long
+{
+  long const plen = (static_cast<long>(sequence.size()) - where.frame) / 3;
+  assert(plen >= 0);
+  protein.resize(1 + static_cast<std::size_t>(plen));
+  return translate_codons(sequence, where, table, make_span(protein));
+}
+
 }  // anonymous namespace
 
-auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands) -> void
+auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands,
+                long const query_gencode) -> QueryReaderPtr
 {
+  QueryReaderPtr reader(new QueryReader());
+
   if (strcmp(query_filename, "-") == 0)
   {
-    query.input = stdin;
+    reader->input = stdin;
   }
   else
   {
-    query.input = fopen(query_filename, "r");
+    reader->input = fopen(query_filename, "r");
   }
 
-  if (query.input == nullptr)
+  if (reader->input == nullptr)
   {
     fatal("Cannot open query file.");
   }
 
-  query.description.clear();
-  query.dlen = 0;
-  query.symtype = symbol_type;
-  query.strands = strands;
+  reader->symtype = symbol_type;
+  reader->strands = strands;
+  reader->translation = translation_table(query_gencode);
 
-  if (query.symtype == SymbolType::sound)
+  if (reader->symtype == SymbolType::sound)
   {
-    query.map = map_sound.data();
-    query.sym = sym_sound;
+    reader->sym = sym_sound;
   }
-  else if ((query.symtype == SymbolType::blastp) || (query.symtype == SymbolType::tblastn))
+  else if ((reader->symtype == SymbolType::blastp) || (reader->symtype == SymbolType::tblastn))
   {
-    query.map = map_ncbi_aa.data();
-    query.sym = sym_ncbi_aa;
+    reader->sym = sym_ncbi_aa;
   }
   else
   {
-    query.map = map_ncbi_nt16.data();
-    query.sym = sym_ncbi_nt16;
+    reader->sym = sym_ncbi_nt16;
   }
 
-  // no sequence: no storage, null pointers, zero lengths
-  query.nt.fill(sequence {nullptr, 0, Buffer<char>()});
-  query.aa.fill(sequence {nullptr, 0, Buffer<char>()});
-
-  read_line(query.input, query.line);
+  read_line(reader->input, reader->line);
 
   // skip empty lines at the beginning of the file (KI-18): an empty
   // first line was read as an empty query, and the rest of the file
   // was ignored
-  while ((query.line == "\n") or (query.line == "\r\n"))
+  while ((reader->line == "\n") or (reader->line == "\r\n"))
   {
-    read_line(query.input, query.line);
+    read_line(reader->input, reader->line);
   }
+
+  return reader;
 }
 
 namespace {
 
-auto query_free() -> void
+auto query_free(Query & query) -> void
 {
   query.description.clear();
-  query.dlen = 0;
 
   // no sequence: no storage, null pointers, zero lengths
   query.nt.fill(sequence {nullptr, 0, Buffer<char>()});
@@ -254,30 +271,31 @@ auto query_free() -> void
 
 }  // anonymous namespace
 
-auto query_exit() -> void
+auto QueryReaderDelete::operator()(QueryReader * const reader) const noexcept -> void
 {
-  if (query.input != stdin)
+  if (reader->input != stdin)
   {
-    static_cast<void>(fclose(query.input));  // an input file
+    static_cast<void>(fclose(reader->input));  // an input file
   }
-
-  query_free();
+  delete reader;
 }
 
-auto query_read() -> int
+auto query_read(QueryReader & reader, Query & query) -> int
 {
-  if (query.line.empty())
+  if (reader.line.empty())
   {
     return 0;
   }
 
-  query_free();
+  query_free(query);
+  query.symtype = reader.symtype;
+  query.sym = reader.sym;
 
   // read description
 
   // the line up to its first null byte, without its line ending
   // (\n, or \r\n: KI-21)
-  std::string header(query.line, 0, query.line.find('\0'));
+  std::string header(reader.line, 0, reader.line.find('\0'));
   if ((not header.empty()) and (header.back() == '\n'))
   {
     header.pop_back();
@@ -286,18 +304,14 @@ auto query_read() -> int
   {
     header.pop_back();
   }
-  auto const len = static_cast<int>(header.size());
-
   if (header[0] == '>')
   {
     query.description.assign(header, 1, std::string::npos);
-    query.dlen = len-1;
-    read_line(query.input, query.line);
+    read_line(reader.input, reader.line);
   }
   else
   {
     query.description.clear();
-    query.dlen = 0;
   }
 
   auto size = static_cast<int>(line_buffer_size);
@@ -307,11 +321,11 @@ auto query_read() -> int
  
   signed char const * map = nullptr;
 
-  if (query.symtype == SymbolType::sound)
+  if (reader.symtype == SymbolType::sound)
   {
     map = map_sound.data();
   }
-  else if ((query.symtype == SymbolType::blastp) || (query.symtype == SymbolType::tblastn))
+  else if ((reader.symtype == SymbolType::blastp) || (reader.symtype == SymbolType::tblastn))
   {
     map = map_ncbi_aa.data();
   }
@@ -320,10 +334,10 @@ auto query_read() -> int
     map = map_ncbi_nt16.data();
   }
 
-  while((not query.line.empty()) and (query.line[0] != '>'))
+  while((not reader.line.empty()) and (reader.line[0] != '>'))
   {
     // up to a NUL, as the loop over c_str() it replaces
-    for (char const character : as_c_string(query.line))
+    for (char const character : as_c_string(reader.line))
     {
       // bytes above 0x7f must not be negative indexes (KI-19)
       int const c = static_cast<unsigned char>(character);
@@ -338,17 +352,17 @@ auto query_read() -> int
 	query_sequence[static_cast<std::size_t>(query_length++)] = static_cast<char>(symbol);
       }
     }
-    read_line(query.input, query.line);
+    read_line(reader.input, reader.line);
   }
   query_sequence[static_cast<std::size_t>(query_length)] = 0;
     
-  if ((query.symtype == SymbolType::blastn) || (query.symtype == SymbolType::blastx) || (query.symtype == SymbolType::tblastx))
+  if ((reader.symtype == SymbolType::blastn) || (reader.symtype == SymbolType::blastx) || (reader.symtype == SymbolType::tblastx))
   {
     query.nt[0].storage = std::move(query_sequence);
     query.nt[0].seq = query.nt[0].storage.data();
     query.nt[0].len = query_length;
 
-    if (searches_strand(query.strands, 1))
+    if (searches_strand(reader.strands, 1))
     {
       //      printf("Reverse complement.\n");
       query.nt[1].storage = revcompl(query.nt[0].view());
@@ -356,16 +370,16 @@ auto query_read() -> int
       query.nt[1].len = query.nt[0].len;
     }
     
-    if ((query.symtype == SymbolType::blastx) || (query.symtype == SymbolType::tblastx))
+    if ((reader.symtype == SymbolType::blastx) || (reader.symtype == SymbolType::tblastx))
     {
       for(long s=0; s<2; s++)
       {
-	if (searches_strand(query.strands, s))
+	if (searches_strand(reader.strands, s))
 	{
 	  for(long f=0; f<3; f++)
 	  {
 	    struct sequence & frame_sequence = query.aa[frame_index(s, f)];
-	    frame_sequence.len = translate(query.nt[0].view(), {s, f}, frame_sequence.storage);
+	    frame_sequence.len = translate(query.nt[0].view(), {s, f}, reader.translation, frame_sequence.storage);
 	    frame_sequence.seq = frame_sequence.storage.data();
 	  }
 	}
@@ -400,9 +414,7 @@ auto revcompl(View<char> const sequence) -> Buffer<char>
   return rc_buffer;
 }
 
-namespace {
-
-auto translate_createtable(long const tableno) -> std::array<char, translation_table_size>
+auto translation_table(long const tableno) -> std::array<char, translation_table_size>
 {
   /* initialize translation table */
 
@@ -477,14 +489,6 @@ auto translate_createtable(long const tableno) -> std::array<char, translation_t
   return table;
 }
 
-}  // anonymous namespace
-
-auto translate_init(long qtableno, long dtableno) -> void
-{
-  translation_tables.query = translate_createtable(qtableno);
-  translation_tables.database = translate_createtable(dtableno);
-}
-
 auto translate_codons(View<char> const sequence,
 		      StrandFrame const where,
 		      std::array<char, translation_table_size> const & table,
@@ -533,17 +537,9 @@ auto translate_codons(View<char> const sequence,
   return plen;
 }
 
-auto translate(View<char> const sequence, StrandFrame const where,
-	       Buffer<char> & protein) -> long
-{
-  long const plen = (static_cast<long>(sequence.size()) - where.frame) / 3;
-  assert(plen >= 0);
-  protein.resize(1 + static_cast<std::size_t>(plen));
-  return translate_codons(sequence, where, translation_tables.query, make_span(protein));
-}
 
 
-auto query_show() -> void
+auto query_show(Query const & query) -> void
 {
   constexpr std::size_t linewidth = 60;
   for (std::size_t i=0; i<query.description.size(); i+=linewidth)

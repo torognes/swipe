@@ -132,7 +132,7 @@ auto search7_avx2(BYTE * * q_start,
                   BYTE const * score_matrix,
                   BYTE * dprofile,
                   BYTE * hearray,
-                  db_thread_s & dbt,
+                  blastdb::SequenceReader & dbt,
                   long sequences,
                   long const * seqnos,
                   long * scores,
@@ -244,7 +244,7 @@ auto search7_avx2(BYTE * * q_start,
         seq_id[c] = next_id;
         long const seqnosf = seqnos[next_id];
         View<char> const sequence =
-          db_getsequence(dbt, entry_seqno(seqnosf), entry_where(seqnosf), c);
+          blastdb::getsequence(dbt, entry_seqno(seqnosf), entry_where(seqnosf), c);
         d_begin[c] = reinterpret_cast<BYTE const *>(sequence.begin());
         d_end[c] = reinterpret_cast<BYTE const *>(sequence.end());
         next_id++;

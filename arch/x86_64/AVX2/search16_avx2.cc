@@ -171,7 +171,7 @@ auto search16_avx2(WORD * * q_start,
                    WORD const * score_matrix,
                    WORD * dprofile,
                    WORD * hearray,
-                   db_thread_s & dbt,
+                   blastdb::SequenceReader & dbt,
                    long sequences,
                    long const * seqnos,
                    long * scores,
@@ -293,7 +293,7 @@ auto search16_avx2(WORD * * q_start,
         seq_id[c] = next_id;
         long const seqnosf = seqnos[next_id];
         View<char> const sequence =
-          db_getsequence(dbt, entry_seqno(seqnosf), entry_where(seqnosf), c);
+          blastdb::getsequence(dbt, entry_seqno(seqnosf), entry_where(seqnosf), c);
         d_begin[c] = reinterpret_cast<BYTE const *>(sequence.begin());
         d_pos[c] = d_begin[c];
         d_best[c] = d_begin[c];
@@ -339,7 +339,7 @@ auto search16s_avx2(WORD * * q_start,
                     WORD const * score_matrix,
                     WORD * dprofile,
                     WORD * hearray,
-                    DbThread const * dbta,
+                    blastdb::SequenceReaderPtr const * dbta,
                     long sequences,
                     long const * seqnos,
                     long * scores,
@@ -485,9 +485,9 @@ auto search16s_avx2(WORD * * q_start,
         seq_id[c] = next_id;
         long const seqnosf = seqnos[next_id];
         long const seqno = entry_seqno(seqnosf);
-        db_mapsequences(*dbta[c], seqno, seqno);
+        blastdb::mapsequences(*dbta[c], seqno, seqno);
         View<char> const sequence =
-          db_getsequence(*dbta[c], seqno, entry_where(seqnosf), c);
+          blastdb::getsequence(*dbta[c], seqno, entry_where(seqnosf), c);
         d_begin[c] = reinterpret_cast<BYTE const *>(sequence.begin());
         d_pos[c] = d_begin[c];
         d_best[c] = d_begin[c];

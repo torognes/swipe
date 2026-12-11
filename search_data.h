@@ -57,8 +57,8 @@ inline auto buffer_as(Buffer<BYTE> & buffer) -> Element *
 
 struct search_data
 {
-  DbThread dbt;
-  std::array<DbThread, channels_16_avx2> dbta;  // one per channel of search16s
+  blastdb::Reader dbt;
+  std::array<blastdb::SequenceReaderPtr, channels_16_avx2> dbta;  // one per channel of search16s
 
   Buffer<BYTE> dprofile;  // profile_bytes
   Buffer<BYTE> hearray;
@@ -114,19 +114,38 @@ auto calc_chunks(View<long> volume_sequences,
 // lengths (data.qlen) of the strands or frames searched, for a profile
 // with rows of row_bytes; returns the longest query length
 auto query_tables_init(Parameters const & parameters,
+		       Query const & query,
 		       search_data & data,
 		       std::ptrdiff_t row_bytes,
 		       std::array<Buffer<BYTE *>, frame_count> & qtables) -> long;
 
 // the length of the longest query strand or frame searched (the
 // longest query length of query_tables_init())
-auto longest_query_frame(Parameters const & parameters) -> long;
+auto longest_query_frame(Parameters const & parameters, Query const & query) -> long;
+
+// the distribution of the database sequences among the search threads:
+// chunks of each volume, handed out by search_getwork() under the mutex
+// (search_threads.cc: SearchWork)
+struct SearchPlan
+{
+  long maxchunksize = 0;  // the largest chunk: the size of the lists
+  std::size_t kernel_bytes = 0;  // the vectors of the query's kernels
+  std::size_t volnext = 0;  // the next volume with chunks left
+  long seqnext = 0;  // the first sequence of the next chunk
+  Buffer<long> volchunks;  // the chunks left in each volume
+  Buffer<long> volseqs;  // the sequences left in each volume
+};
 
 // search_threads.cc: the search of a query by parameters.threads threads
-auto prepare_search(Parameters const & parameters) -> void;
-auto run_threads(Parameters const & parameters) -> void;
+auto prepare_search(Parameters const & parameters, DatabaseSummary const & summary,
+                    Query const & query) -> SearchPlan;
+auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices,
+                 Database const & database, Query const & query, SearchPlan plan,
+                 QueryResults & results, SearchRun & run) -> void;
 
 // align_threads.cc: the alignment of the hits of a query
-auto align_threads(Parameters const & parameters) -> void;
+auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices,
+                   Database const & database, Query const & query,
+                   QueryResults & results) -> void;
 
 #endif  // SWIPE_SEARCH_DATA_H

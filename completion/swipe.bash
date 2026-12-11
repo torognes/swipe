@@ -73,7 +73,7 @@ sound" -- "$cur") )
             return 0
             ;;
         -m|--outfmt)
-            COMPREPLY=( $(compgen -W "0 7 8 9 99" -- "$cur") )
+            COMPREPLY=( $(compgen -W "0 5 7 8 9 99" -- "$cur") )
             return 0
             ;;
         -N|--dump)

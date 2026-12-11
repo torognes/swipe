@@ -32,6 +32,7 @@
 #include <cstdio>  // std::fclose, std::ferror, std::fflush
 #include <cstdlib>  // exit, posix_memalign
 #include <string>  // std::string (fatal)
+#include <utility>  // std::move
 
 
 // the version number is read from the file VERSION by the Makefile
@@ -42,8 +43,6 @@
 extern char const * const swipe_name_and_version = "SWIPE " SWIPE_VERSION;
 
 /* Other variables */
-
-SearchRun run;
 
 FILE * out = stdout;  // default output: stdout (--out FILE)
 
@@ -87,7 +86,8 @@ auto clock_start(time_info & timing) -> void
   timing.clock1 = std::chrono::steady_clock::now();
 }
 
-auto clock_stop(Parameters const & parameters, time_info & timing) -> void
+auto clock_stop(Parameters const & parameters, DatabaseSummary const & summary,
+                Query const & query, time_info & timing) -> void
 {
   struct tm tms;
   constexpr char const * timeformat = "%a, %e %b %Y %T UTC";
@@ -109,7 +109,7 @@ auto clock_stop(Parameters const & parameters, time_info & timing) -> void
 
   timing.elapsed = std::chrono::duration<double>(timing.clock2 - timing.clock1).count();
   
-  double speed = (static_cast<double>(db_getsymcount_masked()));
+  double speed = (static_cast<double>(summary.masked_symcount));
 
   if (parameters.symtype == SymbolType::blastn)
   {
@@ -172,16 +172,22 @@ auto clock_stop(Parameters const & parameters, time_info & timing) -> void
 
 
 
-auto work(Parameters const & parameters) -> void
+auto work(Parameters const & parameters, ScoreMatrices const & matrices,
+          Database const & database, Query const & query, long const queryno) -> void
 {
-  args_show(parameters);
-  hits_init(parameters);
+  auto const & summary = blastdb::summary(database);
+  args_show(parameters, summary, query);
+  auto const results = hits_init(parameters, summary, query);
 
-  run.compute7 = 0;
+  // value-initialized (as the former global): time_info has no
+  // default member initializers
+  auto run = SearchRun();
+  run.queryno = queryno;
 
-  //  totalhits = 0;
+  // totalhits (-m 99 <totalCount>) starts from zero in the new hit
+  // list of each query (hits_init(), KI-47)
 
-  prepare_search(parameters);
+  auto search_plan = prepare_search(parameters, summary, query);
 
   if (parameters.view==OutputFormat::plain)
   {
@@ -191,27 +197,26 @@ auto work(Parameters const & parameters) -> void
 
   clock_start(run.ti);
   
-  run_threads(parameters);
+  run_threads(parameters, matrices, database, query, std::move(search_plan), *results, run);
  
   if (parameters.view == OutputFormat::plain)
   {
     fprint(out, "...............................................done\n\n");
   }
  
-  clock_stop(parameters, run.ti);
+  clock_stop(parameters, summary, query, run.ti);
 
-  hits_keep_best(parameters);
+  hits_keep_best(parameters, *results);
 
   //  if (view == 0)
   //    clock_start(&ti);
 
-  align_threads(parameters);
+  align_threads(parameters, matrices, database, query, *results);
   
   //  if (view == 0)
   //    clock_stop(&ti);
 
-  hits_show(parameters);
-  hits_exit();
+  hits_show(parameters, matrices.score_63, database, *results, run);
 }
 
 }  // anonymous namespace
@@ -223,46 +228,47 @@ auto main(int argc, char**argv) -> int
 
   auto const parameters = args_init(argc, argv);
 
-  db_open(parameters);
+  // the database of the search (one per run)
+  auto const database = blastdb::open(parameters);
   
 
   if(parameters.dump != 0)
   {
-    auto const t = db_thread_create();
-    long const seqcount = db_getseqcount();
+    auto t = blastdb::make_reader(*database);
+    long const seqcount = blastdb::summary(*database).seqcount;
     for (long i = 0; i < seqcount; i++)
     {
-      db_show_fasta(*t, i, {0, 0}, parameters.dump - 1);
+      blastdb::show_fasta(t, i, {0, 0}, parameters.dump - 1);
     }
   }
   else
   {
-    score_matrix_init(parameters);
+    auto const matrices = score_matrix_init(parameters);
 
-    run.queryno = 0;
+    long queryno = 0;  // the number of the query, from 0
     
-    query_init(parameters.queryname, parameters.symtype, parameters.querystrands);
+    auto const reader = query_init(parameters.queryname, parameters.symtype,
+                                   parameters.querystrands, parameters.query_gencode);
     
     {
       hits_show_begin(parameters.view);
     }
     
-    while (query_read() != 0)
+    // value-initialized: no sequence, null pointers, zero lengths
+    auto query = Query();
+
+    while (query_read(*reader, query) != 0)
     {
       
-      work(parameters);
+      work(parameters, matrices, *database, query, queryno);
       
-      run.queryno++;
+      queryno++;
     }
     
     {
-      hits_show_end(parameters.view);
+      hits_show_end(parameters, queryno);
     }
-    
-    query_exit();
   }
-  
-  db_close();
 
   /* A write error (full disk, quota, broken pipe) is often deferred by
      stdio until the buffer is flushed, so check fflush and the error

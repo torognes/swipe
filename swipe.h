@@ -69,6 +69,7 @@ enum struct SymbolType : long
 enum struct OutputFormat : long
 {
   plain = 0,                  // BLAST-like plain text
+  blast_xml = 5,              // BLAST XML (BLAST+ -outfmt 5, GitHub #2)
   xml = 7,                    // simple XML
   tabular = 8,                // tabular (BLAST -m 8)
   tabular_with_comments = 9,  // tabular with comment lines (BLAST -m 9)
@@ -161,9 +162,30 @@ struct Parameters
   std::int64_t effdbsize = default_effdbsize;
 };
 
+// the description and the totals of the database, filled once by
+// blastdb::open(), read-only afterwards (blastdb::summary())
+struct DatabaseSummary
+{
+  std::string title;
+  std::string time;
+  long version = 0;
+  std::int64_t seqcount = 0;  // all the sequences of the volumes
+  std::int64_t symcount = 0;  // their residues
+  // with an alias mask (MEMB_BIT): the sequences and residues of the
+  // members; otherwise, seqcount and symcount
+  std::int64_t masked_seqcount = 0;
+  std::int64_t masked_symcount = 0;
+  bool masked = false;  // an alias file selects members (MEMB_BIT)
+  long longest = 0;  // the longest sequence (all the volumes)
+  std::vector<long> volume_seqcounts;  // the sequences of each volume
+};
+
+struct Query;  // a query (below)
+
 // options.cc
 auto args_init(int argc, char * const * argv) -> Parameters;
-auto args_show(Parameters const & parameters) -> void;
+auto args_show(Parameters const & parameters, DatabaseSummary const & summary,
+               Query const & query) -> void;
 
 
 
@@ -205,17 +227,11 @@ constexpr std::size_t nucleotide_codes = 16;
 extern std::array<char, nucleotide_codes> const ntcompl;
 constexpr std::size_t translation_table_size = nucleotide_codes * nucleotide_codes * nucleotide_codes;
 
-// the codon translation tables of the genetic codes of the query (-Q)
-// and of the database (-D), in query.cc
-struct TranslationTables
-{
-  std::array<char, translation_table_size> query {{}};
-  // the codon translation table of the database (16 x 16 x 16 codes of
-  // nucleotides), filled by translate_init()
-  std::array<char, translation_table_size> database {{}};
-};
-
-extern TranslationTables translation_tables;
+// the codon translation table of a genetic code (16 x 16 x 16 codes of
+// nucleotides), in query.cc: the one of the query (-Q) is held by the
+// query reader (query_init()), the one of the database (-D) by the
+// database (blastdb::open())
+auto translation_table(long tableno) -> std::array<char, translation_table_size>;
 
 extern FILE * out;
 
@@ -254,28 +270,19 @@ inline auto frame_index(long const strand, long const frame) -> std::size_t
   return (frames_per_strand * strand_index(strand)) + static_cast<std::size_t>(frame);
 }
 
-struct query_s
+// a query: its sequence (nucleotides: 2 strands; amino acids, or
+// the 6 frames of a translated query), read by query_read()
+struct Query
 {
   std::array<struct sequence, strand_count> nt; /* 2 strands */
   std::array<struct sequence, frame_count> aa; /* 6 frames */
   std::string description;
-  long dlen;
   SymbolType symtype;
-  QueryStrands strands;
-  signed char const * map;
   char const * sym;
-
-  FILE * input;  // the query file (stdin with "-")
-  // next line of the query file, with its end-of-line character (an
-  // empty string means the end of the file)
-  std::string line;
 };
 
-extern struct query_s query;
 //extern char * qseq;
 //extern long qlen;
-
-struct db_thread_s;
 
 // a date of the outputs ("%a, %e %b %Y %T UTC"): at most 29 characters,
 // "Wed, 30 Sep 2026 07:10:01 UTC", and the terminating NUL
@@ -303,32 +310,55 @@ struct time_info
 };
 
 // the state of the run (swipe.cc): the query being searched, the
-// counts of the -m 99 output, and the timing of the search
+// counts of the -m 99 output, and the timing of the search (one per
+// query, local to work())
 struct SearchRun
 {
   long queryno = 0;  // the number of the query, from 0
   long compute7 = 0;  // sequences searched by the 7-bit stage
-  long totalhits = 0;  // hits at or above the initial score threshold
   struct time_info ti;
 };
-
-extern SearchRun run;
 
 // print the message to stderr and exit with status 1; [[noreturn]]
 // belongs on the declarations: callers know that fatal() never returns
 [[noreturn]] auto fatal(char const * message) noexcept -> void;
 [[noreturn]] auto fatal(std::string const & message) noexcept -> void;
 
-// the state of a thread reading the database (database.cc: its maps of
-// the files, header parser and sequence buffers), owned by a DbThread
-struct db_thread_s;
+namespace blastdb {
 
-struct DbThreadDelete
+// what a thread needs to read the sequences of the database
+// (database.cc: its window over the sequence file, and the buffers of
+// the sequences it decodes, one per channel of the kernels), owned by
+// a SequenceReaderPtr
+struct SequenceReader;
+
+struct SequenceReaderDelete
 {
-  auto operator()(db_thread_s * thread) const noexcept -> void;
+  auto operator()(SequenceReader * reader) const noexcept -> void;
 };
 
-using DbThread = std::unique_ptr<db_thread_s, DbThreadDelete>;
+using SequenceReaderPtr = std::unique_ptr<SequenceReader, SequenceReaderDelete>;
+
+// what a thread needs to read the headers of the database
+// (database.cc: its window over the header file, and its header
+// parser), owned by a HeaderReaderPtr
+struct HeaderReader;
+
+struct HeaderReaderDelete
+{
+  auto operator()(HeaderReader * reader) const noexcept -> void;
+};
+
+using HeaderReaderPtr = std::unique_ptr<HeaderReader, HeaderReaderDelete>;
+
+// a thread reading both
+struct Reader
+{
+  SequenceReaderPtr sequences;
+  HeaderReaderPtr headers;
+};
+
+}  // namespace blastdb
 
 auto fullsw(char const * dseq,
 	    char const * dend,
@@ -339,14 +369,22 @@ auto fullsw(char const * dseq,
 	    long gap_open_extend,
 	    long gap_extend_penalty) -> long;
 
-auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands) -> void;
-auto query_exit() -> void;
-auto query_read() -> int;
-auto query_show() -> void;
+// the query file and the settings of its queries (query.cc), owned
+// by a QueryReaderPtr from query_init(); the deleter closes the file
+struct QueryReader;
 
-auto score_matrix_init(Parameters const & parameters) -> void;
+struct QueryReaderDelete
+{
+  auto operator()(QueryReader * reader) const noexcept -> void;
+};
 
-auto translate_init(long qtableno, long dtableno) -> void;
+using QueryReaderPtr = std::unique_ptr<QueryReader, QueryReaderDelete>;
+
+auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands,
+                long query_gencode) -> QueryReaderPtr;
+auto query_read(QueryReader & reader, Query & query) -> int;
+auto query_show(Query const & query) -> void;
+
 // the reverse complement of a nucleotide sequence, NUL-terminated, into
 // complement (at least sequence.size() + 1 bytes)
 auto reverse_complement(View<char> sequence, Span<char> complement) -> void;
@@ -401,16 +439,12 @@ constexpr auto unpack_entry(long const entry) -> SequenceEntry
 }
 
 // the translation of one strand and frame of a nucleotide sequence
-// with a genetic code table (translation_tables.query or .database),
+// with a genetic code table (of the query or of the database),
 // NUL-terminated, into prot (at least length / 3 + 1 bytes); returns
 // the protein length
 auto translate_codons(View<char> sequence, StrandFrame where,
                       std::array<char, translation_table_size> const & table,
                       Span<char> prot) -> long;
-
-// the same for the query (-Q), into a buffer resized to fit
-auto translate(View<char> sequence, StrandFrame where,
-               Buffer<char> & protein) -> long;
 
 struct asnparse_info;
 
@@ -433,7 +467,7 @@ auto xml_putc(char symbol) noexcept -> void;
 // deflines: whole, or only their identifier (up to the first space)
 enum struct DeflineText : int { identifier, full };
 
-// how parse_header() and db_showheader() print the deflines of a
+// how parse_header() and blastdb::showheader() print the deflines of a
 // database sequence (the defaults: the first defline, whole, on one
 // line, neither truncated nor padded)
 struct HeaderLayout
@@ -447,56 +481,77 @@ struct HeaderLayout
   Escaping escaping = Escaping::none;
 };
 
-auto parse_header(asnparse_info & p, View<char> header, long memb, long (*f)(long),
+// the taxids of the database filter (-x, read by blastdb::open()): one bit
+// per taxid
+struct TaxidFilter
+{
+  // non-zero when the taxid passes the filter (always, without -x)
+  auto check(long taxid) const -> long;
+  // true with -x
+  auto is_active() const -> bool;
+  // the taxids of the file, separated by white space (fatal error
+  // when the file cannot be opened or holds an illegal taxid)
+  auto read(char const * filename) -> void;
+
+private:
+  auto add(unsigned long taxid) -> void;
+
+  Buffer<unsigned char> bitmap_;  // one bit per taxid (-x); empty: no filter
+};
+
+auto parse_header(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids,
 		  HeaderLayout const & layout) -> void;
 
 // the deflines of a header that pass the membership and taxid filters
-auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, long (*f_checktaxid)(long), long show_gis) -> std::vector<std::string>;
+auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids, long show_gis) -> std::vector<std::string>;
 
 auto parse_getdeflinecount(asnparse_info & p, View<char> header,
-                           long memb, long(*f_checktaxid)(long)) -> long;
+                           long memb, TaxidFilter const & taxids) -> long;
 
-auto db_open(Parameters const & parameters) -> void;
-auto db_close() -> void;
-auto db_getseqcount() -> std::int64_t;
-auto db_getseqcount_masked() -> std::int64_t;
-auto db_getsymcount() -> std::int64_t;
-auto db_getsymcount_masked() -> std::int64_t;
-auto db_getlongest() -> long;
-auto db_gettitle() -> char const *;
-auto db_gettime() -> char const *;
-auto db_getvolumecount() -> long;
-auto db_getseqcount_volume(long v) -> long;
-auto db_getseqcount_volume_masked(long v) -> long;
-auto db_ismasked() -> long;
-auto db_getversion() -> long;
+// the database (database.cc: its volumes, files and filters), owned
+// by a DatabasePtr from blastdb::open(); its files are closed by the
+// deleter
+struct Database;
 
-auto db_getvolume(long seqno) -> long;
+struct DatabaseDelete
+{
+  auto operator()(Database * database) const noexcept -> void;
+};
 
-auto db_thread_create() -> DbThread;
+using DatabasePtr = std::unique_ptr<Database, DatabaseDelete>;
 
-auto db_check_taxid(long taxid) -> long;
+namespace blastdb {
 
-auto db_parse_header(db_thread_s const & t, View<char> header,
-                     long show_gis) -> std::vector<std::string>;
+auto open(Parameters const & parameters) -> DatabasePtr;
+auto summary(Database const & database) -> DatabaseSummary const &;
 
-auto db_showheader(db_thread_s const & t, View<char> header,
-		   HeaderLayout const & layout) -> void;
+auto make_sequence_reader(Database const & database) -> SequenceReaderPtr;
+auto make_header_reader(Database const & database) -> HeaderReaderPtr;
+auto make_reader(Database const & database) -> Reader;
 
-auto db_show_fasta(db_thread_s & t, long seqno,
-		   StrandFrame where, long split) -> void;
+auto parse_header(HeaderReader & t, View<char> header,
+                  long show_gis) -> std::vector<std::string>;
 
-auto db_check_inclusion(db_thread_s & t, long seqno) -> long;
+auto showheader(HeaderReader & t, View<char> header,
+                HeaderLayout const & layout) -> void;
 
-auto db_mapsequences(db_thread_s const & t, long firstseqno, long lastseqno) -> void;
-auto db_mapheaders(db_thread_s const & t, long firstseqno, long lastseqno) -> void;
+auto show_fasta(Reader & t, long seqno,
+                StrandFrame where, long split) -> void;
 
-// frame value asking db_getsequence() for the nucleotide sequence of
-// a translated database (symtypes 3 and 4), without translation
+auto check_inclusion(HeaderReader & t, long seqno) -> long;
+
+auto mapsequences(SequenceReader & t, long firstseqno, long lastseqno) -> void;
+auto mapheaders(HeaderReader & t, long firstseqno, long lastseqno) -> void;
+
+}  // namespace blastdb
+
+// frame value asking blastdb::getsequence() for the nucleotide
+// sequence of a translated database (symtypes 3 and 4), without
+// translation
 constexpr long untranslated_frame = -1;
 // the channels (database sequences searched at once) of the kernels:
 // 16 bytes in the 7-bit kernel, 8 words in the 16-bit kernels; c, the
-// channel of db_getsequence(), is below max_channels
+// channel of blastdb::getsequence(), is below max_channels
 constexpr std::size_t channels_7 = 16;
 constexpr std::size_t channels_7_avx2 = 32;
 constexpr std::size_t channels_16 = 8;
@@ -541,19 +596,43 @@ struct ScoreMatrices
   long limit_16 = 0;  // SCORELIMIT_16
 };
 
-extern ScoreMatrices score_matrices;
+// the score matrices of the search (-M, or -r and -q for blastn), built
+// once by main()
+auto score_matrix_init(Parameters const & parameters) -> ScoreMatrices;
+
+namespace blastdb {
 
 // the residues of a sequence (GitHub #27: without the separator that
 // follows it)
-auto db_getsequence(db_thread_s & t, long seqno, StrandFrame where,
-		    std::size_t c) -> View<char>;
+// precondition: the sequence is in the window of the reader (mapped by
+// blastdb::mapsequences()); the view is valid until the next map of
+// the reader, or until the next call for the same channel c
+auto getsequence(SequenceReader & t, long seqno, StrandFrame where,
+                 std::size_t c) -> View<char>;
 // the length in nucleotides of a sequence of a nucleotide database
-// (blastn, tblastn, tblastx), mapped by db_mapsequences()
-auto db_getsequence_ntlength(db_thread_s const & t, long seqno) -> long;
+// (blastn, tblastn, tblastx), mapped by blastdb::mapsequences()
+auto getsequence_ntlength(SequenceReader const & t, long seqno) -> long;
 // the header of a sequence, as stored: binary ASN.1 (a Blast-def-line-set)
-auto db_getheader(db_thread_s const & t, long seqno) -> View<char>;
+// precondition: the header is in the window of the reader (mapped by
+// blastdb::mapheaders()); the view is valid until the next map
+auto getheader(HeaderReader const & t, long seqno) -> View<char>;
 
-auto hits_init(Parameters const & parameters) -> void;
+}  // namespace blastdb
+
+// the results of the search of a query (hits.cc): its best hits and
+// their statistics, owned by work() through a QueryResultsPtr
+struct QueryResults;
+
+struct QueryResultsDelete
+{
+  auto operator()(QueryResults * results) const noexcept -> void;
+};
+
+using QueryResultsPtr = std::unique_ptr<QueryResults, QueryResultsDelete>;
+
+// the results of the query (they hold a reference to it)
+auto hits_init(Parameters const & parameters, DatabaseSummary const & summary,
+               Query const & query) -> QueryResultsPtr;
 // strands and frames of a hit: query and database sequence
 struct HitStrands
 {
@@ -563,16 +642,18 @@ struct HitStrands
   long dframe;
 };
 
-auto hits_enter(long seqno, long score, HitStrands const & strands) -> void;
-auto hits_sort() -> Buffer<long>;
-auto hits_keep_best(Parameters const & parameters) -> void;
-auto hits_getcount() -> long;
-auto hits_align(Parameters const & parameters, db_thread_s & t, long i) -> void;
+auto hits_enter(QueryResults & results, long seqno, long score,
+                HitStrands const & strands) -> void;
+auto hits_sort(QueryResults const & results) -> Buffer<long>;
+auto hits_keep_best(Parameters const & parameters, QueryResults & results) -> void;
+auto hits_getcount(QueryResults const & results) -> long;
+auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
+                QueryResults & results, blastdb::Reader & t, long i) -> void;
 auto hits_show_begin(OutputFormat view) -> void;
-auto hits_show_end(OutputFormat view) -> void;
-auto hits_show(Parameters const & parameters) -> void;
-auto hits_empty() -> void;
-auto hits_exit() -> void;
+auto hits_show_end(Parameters const & parameters, long queries) -> void;
+auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
+               Database const & database, QueryResults const & results,
+               SearchRun const & run) -> void;
 // a hit of the list: its database sequence, score, strands and frames
 struct Hit
 {
@@ -581,9 +662,9 @@ struct Hit
   HitStrands strands;
 };
 
-auto hits_gethit(long i) -> Hit;
+auto hits_gethit(QueryResults const & results, long i) -> Hit;
 
-auto hits_enter_align_hint(long i, long q_end, long d_end) -> void;
+auto hits_enter_align_hint(QueryResults & results, long i, long q_end, long d_end) -> void;
 
 
 // the gap penalties of a scoring system: opening and extension

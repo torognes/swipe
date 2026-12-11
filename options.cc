@@ -42,7 +42,8 @@
 
 constexpr int max_threads = 256;
 
-auto args_show(Parameters const & parameters) -> void
+auto args_show(Parameters const & parameters, DatabaseSummary const & summary,
+               Query const & query) -> void
 {
   if (parameters.view == OutputFormat::plain)
   {
@@ -58,33 +59,33 @@ auto args_show(Parameters const & parameters) -> void
     fprint(out, as_c_string(parameters.databasename));
     fprint(out, '\n');
     fprint(out, "Database title:    ");
-    fprint(out, as_c_string(db_gettitle()));
+    fprint(out, as_c_string(summary.title));
     fprint(out, '\n');
     fprint(out, "Database time:     ");
-    fprint(out, as_c_string(db_gettime()));
+    fprint(out, as_c_string(summary.time));
     fprint(out, '\n');
     
-    if (db_ismasked() != 0)
+    if (summary.masked)
       {
 	fprint(out, "Database size:     ");
-	fprint_integer(out, db_getsymcount_masked());
+	fprint_integer(out, summary.masked_symcount);
 	fprint(out, " residues");
 	fprint(out, " in ");
-	fprint_integer(out, db_getseqcount_masked());
+	fprint_integer(out, summary.masked_seqcount);
 	fprint(out, " sequences\n");
       }
       else
       {
 	fprint(out, "Database size:     ");
-	fprint_integer(out, db_getsymcount());
+	fprint_integer(out, summary.symcount);
 	fprint(out, " residues");
 	fprint(out, " in ");
-	fprint_integer(out, db_getseqcount());
+	fprint_integer(out, summary.seqcount);
 	fprint(out, " sequences\n");
       }
 
       fprint(out, "Longest db seq:    ");
-      fprint_integer(out, db_getlongest());
+      fprint_integer(out, summary.longest);
       fprint(out, " residues\n");
 
       if (parameters.effdbsize > 0)
@@ -112,7 +113,7 @@ auto args_show(Parameters const & parameters) -> void
       fprint_integer(out, qlen);
       fprint(out, " residues\n");
 
-      query_show();
+      query_show(query);
 
       if (parameters.symtype == SymbolType::blastn)
       {
@@ -238,7 +239,7 @@ auto args_usage(char const * const program_name) -> void
   fprint(out, "  -a, --num_threads=NUM      number of threads to use [1-");
   fprint_integer(out, max_threads);
   fprint(out, "] (1)\n");
-  fprint(out, "  -m, --outfmt=NUM           output format [0,7-9=plain,xml,tsv,tsv+] (0)\n");
+  fprint(out, "  -m, --outfmt=NUM           output format [0,5,7-9=plain,blast,xml,tsv,tsv+] (0)\n");
   fprint(out, "  -I, --show_gis             show gi numbers in results (no)\n");
   fprint(out, "  -p, --symtype=NAME/NUM     symbol type/translation [0-4] (1)\n");
   fprint(out, "  -S, --strand=NAME/NUM      query strands to search [1-3] (3)\n");
@@ -671,7 +672,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
     fatal("No database specified.");
   }
 
-  if (!((parameters.view == OutputFormat::plain) || (parameters.view == OutputFormat::xml) || (parameters.view == OutputFormat::tabular) || (parameters.view == OutputFormat::tabular_with_comments) || (parameters.view == OutputFormat::paralign_xml)))
+  if (!((parameters.view == OutputFormat::plain) || (parameters.view == OutputFormat::blast_xml) || (parameters.view == OutputFormat::xml) || (parameters.view == OutputFormat::tabular) || (parameters.view == OutputFormat::tabular_with_comments) || (parameters.view == OutputFormat::paralign_xml)))
   {
     fatal("Illegal view type.");
   }
@@ -760,8 +761,6 @@ auto args_init(int argc, char * const * argv) -> Parameters
     }
     out = f;
   }
-  
-  translate_init(parameters.query_gencode, parameters.db_gencode);
 
   return parameters;
 }
