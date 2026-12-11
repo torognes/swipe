@@ -1335,6 +1335,7 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
 
     long const offset3 = v->offset_entry(v->offset_amb, s);
     long const aoff = offset3 - offset1;
+    assert(aoff >= 1);  // checked when the volume is opened (KI-23)
 
     long const amb_bytes = length - aoff;
 
