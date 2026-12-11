@@ -26,7 +26,7 @@
 #include "swipe.h"
 #include "print_view.h"  // as_c_string, fprint
 #include "os_byteswap.h"  // bswap_32, bswap_64
-#include <algorithm>  // std::all_of, std::fill_n, std::find, std::max, std::min
+#include <algorithm>  // std::all_of, std::fill, std::find, std::max, std::min
 #include <array>
 #include <cassert>
 #include <cctype>  // std::isdigit, std::isspace
@@ -1393,10 +1393,11 @@ auto unpack_nucleotides(View<char> const packed, long const nt_length,
 // the ambiguity table: a 32-bit entry count, then entries that
 // must stay within the sequence (KI-46: a corrupted entry wrote
 // past the buffer)
-auto apply_ambiguities(View<char> const ambiguities, long const nt_length,
-                       char * const nt, std::string const & file_name) -> void
+auto apply_ambiguities(View<char> const ambiguities, Span<char> const nucleotides,
+                       std::string const & file_name) -> void
 {
   long const amb_bytes = static_cast<long>(ambiguities.size());
+  auto const nt_length = static_cast<long>(nucleotides.size());
 
   auto const corrupted = [&file_name]() -> void
     {
@@ -1429,7 +1430,8 @@ auto apply_ambiguities(View<char> const ambiguities, long const nt_length,
 	    corrupted();
 	  }
 
-	  std::fill_n(std::next(nt, static_cast<std::ptrdiff_t>(o)), r, static_cast<char>(n));
+	  auto const run = nucleotides.subspan(static_cast<std::size_t>(o), static_cast<std::size_t>(r));
+	  std::fill(run.begin(), run.end(), static_cast<char>(n));
 	}
     }
     else
@@ -1447,7 +1449,8 @@ auto apply_ambiguities(View<char> const ambiguities, long const nt_length,
 	    corrupted();
 	  }
 
-	  std::fill_n(std::next(nt, static_cast<std::ptrdiff_t>(o)), r, static_cast<char>(n));
+	  auto const run = nucleotides.subspan(static_cast<std::size_t>(o), static_cast<std::size_t>(r));
+	  std::fill(run.begin(), run.end(), static_cast<char>(n));
 	}
     }
   }
@@ -1495,7 +1498,8 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
 
     unpack_nucleotides(packed, nt_length, nt);
 
-    apply_ambiguities(entry.drop(static_cast<std::size_t>(aoff)), nt_length, nt,
+    apply_ambiguities(entry.drop(static_cast<std::size_t>(aoff)),
+                      Span<char>(nt, static_cast<std::size_t>(nt_length)),
                       v->sequence_file_name());
 
     if (t.database.symtype == SymbolType::blastn)
