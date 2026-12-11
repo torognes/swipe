@@ -55,6 +55,15 @@ inline auto buffer_as(Buffer<BYTE> & buffer) -> Element *
   return static_cast<Element *>(static_cast<void *>(buffer.data()));
 }
 
+// a chunk of work handed out to a thread under the mutex: the
+// database sequences first to last (search_getwork()), or the hits
+// first to last of the list (align_getwork())
+struct WorkChunk
+{
+  long first;
+  long last;
+};
+
 struct search_data
 {
   blastdb::Reader dbt;
@@ -79,7 +88,7 @@ struct search_data
 
   Buffer<long> start_hits;
 
-  long seqfirst, seqlast;
+  WorkChunk seqs;  // the database sequences of search_chunk()
 
   long qstrand1, qstrand2, qframe1, qframe2;
   long dstrand1, dstrand2, dframe1, dframe2;

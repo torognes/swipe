@@ -165,9 +165,9 @@ auto search_done(search_data & data) -> void
   data.dbt = blastdb::Reader();
 }
 
-auto search_getwork(SearchWork & work, long * first, long * last) -> int
+auto search_getwork(SearchWork & work, WorkChunk & chunk) -> bool
 {
-  int status = 0;
+  bool status = false;
   auto const volcount = work.volseqs.size();
   
   std::lock_guard<std::mutex> const lock(work.mutex);
@@ -177,12 +177,12 @@ auto search_getwork(SearchWork & work, long * first, long * last) -> int
     long const chunks = work.volchunks[work.volnext];
     long const chunksize = ((seqcount+chunks-1) / chunks);
 
-    * first = work.seqnext;
-    * last = work.seqnext + chunksize - 1;
+    chunk.first = work.seqnext;
+    chunk.last = work.seqnext + chunksize - 1;
     work.seqnext += chunksize;
-    status = 1;
+    status = true;
 
-    //    fprintf(out, "Processing sequences %d to %d (%d sequences) in volume %ld.\n", *first, *last, *last - * first + 1, volnext);
+    //    fprintf(out, "Processing sequences %d to %d (%d sequences) in volume %ld.\n", chunk.first, chunk.last, chunk.last - chunk.first + 1, volnext);
 
     work.volseqs[work.volnext] -= chunksize;
     work.volchunks[work.volnext]--;
@@ -215,15 +215,15 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
   auto const gapopenextend_7 = static_cast<BYTE>(std::min(parameters.gapopenextend, max_7));
   auto const gapextend_7 = static_cast<BYTE>(std::min(parameters.gapextend, max_7));
 
-  //  fprintf(out, "Searching seqnos %ld to %ld\n", data.seqfirst, data.seqlast);
+  //  fprintf(out, "Searching seqnos %ld to %ld\n", data.seqs.first, data.seqs.last);
 
   if (parameters.taxidfilename != nullptr)
   {
-    blastdb::mapheaders(*data.dbt.headers, data.seqfirst, data.seqlast);
+    blastdb::mapheaders(*data.dbt.headers, data.seqs.first, data.seqs.last);
   }
 
   data.start_count = 0;
-  for(long seqno = data.seqfirst; seqno <= data.seqlast; seqno++)
+  for(long seqno = data.seqs.first; seqno <= data.seqs.last; seqno++)
   {
     if (blastdb::check_inclusion(*data.dbt.headers, seqno))
     {
@@ -412,7 +412,7 @@ auto worker(Parameters const & parameters, ScoreMatrices const & matrices,
   struct search_data sd;
   search_init(parameters, work, sd);
 
-  while (search_getwork(work, &sd.seqfirst, &sd.seqlast) != 0)
+  while (search_getwork(work, sd.seqs))
   {
     search_chunk(parameters, matrices, work, sd);
   }

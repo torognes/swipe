@@ -160,15 +160,8 @@ auto align_init(Parameters const & parameters, AlignWork const & work,
   }
 }
 
-// the hits hitfirst to hitlast of the list, for align_chunk()
-struct HitChunk
-{
-  long first;
-  long last;
-};
-
 auto align_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
-                 AlignWork const & work, search_data & data, HitChunk const chunk) -> void
+                 AlignWork const & work, search_data & data, WorkChunk const chunk) -> void
 {
   long const hitfirst = chunk.first;
   long const hitlast = chunk.last;
@@ -290,9 +283,9 @@ auto align_threads_init(Parameters const & parameters, AlignWork & work) -> void
   work.volnext = next_bin_with_chunks(make_view(work.volchunks), work.volnext);
 }
 
-auto align_getwork(AlignWork & work, long * first, long * last) -> int
+auto align_getwork(AlignWork & work, WorkChunk & chunk) -> bool
 {
-  int status = 0;
+  bool status = false;
 
   std::lock_guard<std::mutex> const lock(work.mutex);
   if (work.volnext < align_bins)
@@ -301,11 +294,11 @@ auto align_getwork(AlignWork & work, long * first, long * last) -> int
     long const chunks = work.volchunks[work.volnext];
     long const chunksize = ((seqcount+chunks-1) / chunks);
 
-    * first = work.alignedhits;
-    * last = work.alignedhits + chunksize - 1;
+    chunk.first = work.alignedhits;
+    chunk.last = work.alignedhits + chunksize - 1;
 
     work.alignedhits += chunksize;
-    status = 1;
+    status = true;
 
     work.volseqs[work.volnext] -= chunksize;
     work.volchunks[work.volnext]--;
@@ -321,11 +314,10 @@ auto align_worker(Parameters const & parameters, ScoreMatrices const & matrices,
   search_data sd;
   align_init(parameters, work, sd);
 
-  long i = 0;
-  long j = 0;
-  while (align_getwork(work, &i, &j) != 0)
+  WorkChunk chunk {0, 0};
+  while (align_getwork(work, chunk))
   {
-    align_chunk(parameters, matrices, work, sd, {i, j});
+    align_chunk(parameters, matrices, work, sd, chunk);
   }
 
   align_done(sd);
