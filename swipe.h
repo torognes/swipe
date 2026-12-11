@@ -440,14 +440,32 @@ struct HeaderLayout
   Escaping escaping = Escaping::none;
 };
 
-auto parse_header(asnparse_info & p, View<char> header, long memb, long (*f)(long),
+// the taxids of the database filter (-x, read by db_open()): one bit
+// per taxid
+struct TaxidFilter
+{
+  // non-zero when the taxid passes the filter (always, without -x)
+  auto check(long taxid) const -> long;
+  // true with -x
+  auto is_active() const -> bool;
+  // the taxids of the file, separated by white space (fatal error
+  // when the file cannot be opened or holds an illegal taxid)
+  auto read(char const * filename) -> void;
+
+private:
+  auto add(unsigned long taxid) -> void;
+
+  Buffer<unsigned char> bitmap_;  // one bit per taxid (-x); empty: no filter
+};
+
+auto parse_header(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids,
 		  HeaderLayout const & layout) -> void;
 
 // the deflines of a header that pass the membership and taxid filters
-auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, long (*f_checktaxid)(long), long show_gis) -> std::vector<std::string>;
+auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids, long show_gis) -> std::vector<std::string>;
 
 auto parse_getdeflinecount(asnparse_info & p, View<char> header,
-                           long memb, long(*f_checktaxid)(long)) -> long;
+                           long memb, TaxidFilter const & taxids) -> long;
 
 auto db_open(Parameters const & parameters) -> void;
 auto db_close() -> void;
@@ -467,8 +485,6 @@ auto db_getversion() -> long;
 auto db_getvolume(long seqno) -> long;
 
 auto db_thread_create() -> DbThread;
-
-auto db_check_taxid(long taxid) -> long;
 
 auto db_parse_header(db_thread_s const & t, View<char> header,
                      long show_gis) -> std::vector<std::string>;

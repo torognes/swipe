@@ -342,8 +342,7 @@ struct Database
   std::int64_t masked_symcount = 0;
   long memb_bit = 0;
 
-  FILE * taxid_file = nullptr;
-  Buffer<unsigned char> taxid_bitmap;  // one bit per taxid (-x); empty: no filter
+  TaxidFilter taxids;  // -x
 
   long show_taxid = 0;  // -H: taxids and memberships in the deflines
 
@@ -902,21 +901,26 @@ auto Volume::set_mask(al_info_t const & alias, std::string const & mskfile) -> v
 }
 
 
-auto db_check_taxid(long taxid) -> long
+auto TaxidFilter::check(long taxid) const -> long
 {
 
-  if (not db_main.taxid_bitmap.empty())
+  if (not bitmap_.empty())
   {
     long const byteno = taxid / CHAR_BIT;
     long const bitno = taxid & (CHAR_BIT - 1);
 
-    if ((byteno >= 0) and (static_cast<std::size_t>(byteno) < db_main.taxid_bitmap.size()))
+    if ((byteno >= 0) and (static_cast<std::size_t>(byteno) < bitmap_.size()))
     {
-      return (db_main.taxid_bitmap[static_cast<std::size_t>(byteno)] >> bitno) & 1;
+      return (bitmap_[static_cast<std::size_t>(byteno)] >> bitno) & 1;
     }
     return 0;
   }
   return 1;
+}
+
+auto TaxidFilter::is_active() const -> bool
+{
+  return not bitmap_.empty();
 }
 
 // NCBI taxids are below 2^31; values above would also make the taxid
@@ -950,40 +954,42 @@ auto parse_taxid(std::string const & token,
   return std::strtoul(token.c_str(), nullptr, decimal_base);
 }
 
-auto db_add_taxid(unsigned long const taxid) -> void
+}  // anonymous namespace
+
+auto TaxidFilter::add(unsigned long const taxid) -> void
 {
   //    fprintf(stderr, "read taxid: %lu\n", taxid);
 
   std::size_t const index = taxid / CHAR_BIT;
   auto const bitno = static_cast<unsigned int>(taxid & (CHAR_BIT - 1));
     
-  if (index >= db_main.taxid_bitmap.size())
+  if (index >= bitmap_.size())
   {
-    db_main.taxid_bitmap.resize(index + 1, 0);  // new bytes zero-filled
+    bitmap_.resize(index + 1, 0);  // new bytes zero-filled
   }
     
-  unsigned char const v = db_main.taxid_bitmap[index];
-  db_main.taxid_bitmap[index] = static_cast<unsigned char>(v | (1U << bitno));
+  unsigned char const v = bitmap_[index];
+  bitmap_[index] = static_cast<unsigned char>(v | (1U << bitno));
 }
 
-auto db_read_taxid_file(char const * filename) -> void
+auto TaxidFilter::read(char const * filename) -> void
 {
-  db_main.taxid_file = fopen(filename, "r");
-  if (db_main.taxid_file == nullptr)
+  auto * const taxid_file = fopen(filename, "r");
+  if (taxid_file == nullptr)
   {
     fatal(std::string("Unable to open taxid file ") + filename + ".");
   }
 
   // room for the taxids below 524,288 (grown for larger ones)
   constexpr std::size_t initial_bitmap_bytes = std::size_t{64} * 1024;
-  db_main.taxid_bitmap.assign(initial_bitmap_bytes, 0);
+  bitmap_.assign(initial_bitmap_bytes, 0);
 
   /* taxids are separated by whitespace (usually one per line) */
   long lines = 0;
   long line_number = 1;
   std::string token;
   int symbol = 0;
-  while ((symbol = getc(db_main.taxid_file)) != EOF)
+  while ((symbol = getc(taxid_file)) != EOF)
   {
     if (std::isspace(symbol) == 0)
     {
@@ -992,7 +998,7 @@ auto db_read_taxid_file(char const * filename) -> void
     }
     if (not token.empty())
     {
-      db_add_taxid(parse_taxid(token, filename, line_number));
+      add(parse_taxid(token, filename, line_number));
       lines++;
       token.clear();
     }
@@ -1003,16 +1009,14 @@ auto db_read_taxid_file(char const * filename) -> void
   }
   if (not token.empty())
   {
-    db_add_taxid(parse_taxid(token, filename, line_number));
+    add(parse_taxid(token, filename, line_number));
     lines++;
   }
 
   //  fprintf(out, "Read %ld taxid's.\n", lines);
   static_cast<void>(lines);  // only read by the trace above
-  static_cast<void>(fclose(db_main.taxid_file));  // an input file
+  static_cast<void>(fclose(taxid_file));  // an input file
 }
-
-}  // anonymous namespace
 
 
 auto db_open(Parameters const & parameters) -> void
@@ -1133,7 +1137,7 @@ auto db_open(Parameters const & parameters) -> void
   
   if (taxidfilename != nullptr)
   {
-    db_read_taxid_file(taxidfilename);
+    db_main.taxids.read(taxidfilename);
   }
 }
 
@@ -1160,7 +1164,7 @@ auto db_close() -> void
   db_main.path.clear();
   db_main.title.clear();
   db_main.time.clear();
-  db_main.taxid_bitmap = Buffer<unsigned char>();
+  db_main.taxids = TaxidFilter();
 }
 
 auto db_getsymtype() -> long;
@@ -1522,14 +1526,14 @@ auto db_parse_header(db_thread_s const & t, View<char> const header,
 		     long const show_gis) -> std::vector<std::string>
 {
   return parse_getdeflines(*t.parser, header,
-			   db_main.memb_bit, & db_check_taxid, show_gis);
+			   db_main.memb_bit, db_main.taxids, show_gis);
 }
 
 auto db_showheader(db_thread_s const & t, View<char> const header,
 		   HeaderLayout const & layout) -> void
 {
   parse_header(*t.parser, header,
-	       db_main.memb_bit, db_check_taxid, layout);
+	       db_main.memb_bit, db_main.taxids, layout);
 }
 
 namespace {
@@ -1564,7 +1568,7 @@ auto db_print_seq(db_thread_s & t, long seqno, StrandFrame const where) -> void
 
 auto db_check_taxid_seqno(db_thread_s & t, long seqno) -> long
 {
-  return parse_getdeflinecount(*t.parser, db_getheader(t, seqno), db_main.memb_bit, & db_check_taxid);
+  return parse_getdeflinecount(*t.parser, db_getheader(t, seqno), db_main.memb_bit, db_main.taxids);
 }
 
 }  // anonymous namespace
@@ -1576,7 +1580,7 @@ auto db_check_inclusion(db_thread_s & t, long seqno) -> long
     return 0;
   }
   
-  if (not db_main.taxid_bitmap.empty())
+  if (db_main.taxids.is_active())
   {
     auto const ok = db_check_taxid_seqno(t, seqno);
     return ok;

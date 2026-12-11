@@ -78,7 +78,7 @@ struct asnparse_info
   long show_gis;
   long show_taxid;
   long indent;
-  long (*f_checktaxid)(long);
+  TaxidFilter const * taxids;  // the -x filter of the database
   unsigned long maxlen;
   unsigned long memb;
   long linelen;
@@ -905,7 +905,7 @@ auto parse_blast_def_line_set(asnparse_info & p, Accept accept) -> void
     {
       p.defline.clear();
       parse_blast_def_line(p);
-      if ((p.f_checktaxid(static_cast<long>(p.taxid)) != 0) && ((p.memberships & p.memb) == p.memb))
+      if ((p.taxids->check(static_cast<long>(p.taxid)) != 0) && ((p.memberships & p.memb) == p.memb))
       {
 	accept(p.defline);
       }
@@ -957,13 +957,13 @@ auto ParserDelete::operator()(asnparse_info * const parser) const noexcept -> vo
   delete parser;
 }
 
-auto parse_getdeflines(asnparse_info & p, View<char> const header, long memb, long (*f_checktaxid)(long), long show_gis) -> std::vector<std::string>
+auto parse_getdeflines(asnparse_info & p, View<char> const header, long memb, TaxidFilter const & taxids, long show_gis) -> std::vector<std::string>
 {
   p.show_gis = show_gis;
   p.indent = 0;
   p.maxlen = 0;
   p.memb = static_cast<unsigned long>(memb);
-  p.f_checktaxid = f_checktaxid;
+  p.taxids = & taxids;
   p.linelen = LONG_MAX;
   p.maxdeflines = LONG_MAX;
   p.text = DeflineText::full;
@@ -974,7 +974,7 @@ auto parse_getdeflines(asnparse_info & p, View<char> const header, long memb, lo
 }
 
 auto parse_header(asnparse_info & p, View<char> const header, long memb, 
-		  long (*f_checktaxid)(long), HeaderLayout const & layout) -> void
+		  TaxidFilter const & taxids, HeaderLayout const & layout) -> void
 {
   p.escaping = layout.escaping;
   p.show_gis = layout.show_gis;
@@ -982,7 +982,7 @@ auto parse_header(asnparse_info & p, View<char> const header, long memb,
   assert(layout.maxlen >= 0);
   p.maxlen = static_cast<unsigned long>(layout.maxlen);
   p.memb = static_cast<unsigned long>(memb);
-  p.f_checktaxid = f_checktaxid;
+  p.taxids = & taxids;
   p.linelen = layout.linelen;
   p.maxdeflines = layout.maxdeflines;
   p.text = layout.text;
@@ -994,11 +994,11 @@ auto parse_header(asnparse_info & p, View<char> const header, long memb,
 }
 
 auto parse_getdeflinecount(asnparse_info & p, View<char> const header,
-			   long memb, long(*f_checktaxid)(long)) -> long
+			   long memb, TaxidFilter const & taxids) -> long
 {
   p.show_gis = 0;
   p.memb = static_cast<unsigned long>(memb);
-  p.f_checktaxid = f_checktaxid;
+  p.taxids = & taxids;
 
   start_header(p, header);
 
