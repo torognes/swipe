@@ -357,6 +357,16 @@ struct db_map_s
   MemoryMap region; // address in mem of mapped region (multiple of pagesize)
   db_volume_t const * map_volume = nullptr; // volume mapped
   long map_offset = 0;    // offset in file of the mapped region
+  // the database sequences whose entries the region holds (none
+  // before the first map: last < first)
+  long first = 0;
+  long last = -1;
+
+  // true when the region holds the entry of the database sequence
+  auto holds(long const seqno) const -> bool
+  {
+    return (seqno >= first) and (seqno <= last);
+  }
 };
 
 }  // anonymous namespace
@@ -1246,6 +1256,8 @@ auto map_region(Database const & database, db_map_s & m, MappedFile const file,
   
   m.map_volume = v1;
   m.map_offset = offset;
+  m.first = firstseqno;
+  m.last = lastseqno;
 }
 
 }  // anonymous namespace
@@ -1277,6 +1289,7 @@ auto packed_nt_length(char const * const address, long const aoff) -> long
 
 auto blastdb::getsequence_ntlength(SequenceReader const & t, long const seqno) -> long
 {
+  assert(t.map_seq.holds(seqno));  // mapped by blastdb::mapsequences()
   long s = 0;
   auto const & v = t.database.volumes.find(seqno, s);
 
@@ -1292,6 +1305,7 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
   long const strand = where.strand;
   long const frame = where.frame;
   //  printf("blastdb::getsequence called with seqno %ld.\n", seqno);
+  assert(t.map_seq.holds(seqno));  // mapped by blastdb::mapsequences()
 
   long s = 0;
   auto * const v = & t.database.volumes.find(seqno, s);
@@ -1468,6 +1482,7 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
 
 auto blastdb::getheader(HeaderReader const & t, long seqno) -> View<char>
 {
+  assert(t.map_hdr.holds(seqno));  // mapped by blastdb::mapheaders()
   long s = 0;
   auto const * const v = & t.database.volumes.find(seqno, s);
 

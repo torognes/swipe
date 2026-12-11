@@ -604,12 +604,17 @@ namespace blastdb {
 
 // the residues of a sequence (GitHub #27: without the separator that
 // follows it)
+// precondition: the sequence is in the window of the reader (mapped by
+// blastdb::mapsequences()); the view is valid until the next map of
+// the reader, or until the next call for the same channel c
 auto getsequence(SequenceReader & t, long seqno, StrandFrame where,
                  std::size_t c) -> View<char>;
 // the length in nucleotides of a sequence of a nucleotide database
 // (blastn, tblastn, tblastx), mapped by blastdb::mapsequences()
 auto getsequence_ntlength(SequenceReader const & t, long seqno) -> long;
 // the header of a sequence, as stored: binary ASN.1 (a Blast-def-line-set)
+// precondition: the header is in the window of the reader (mapped by
+// blastdb::mapheaders()); the view is valid until the next map
 auto getheader(HeaderReader const & t, long seqno) -> View<char>;
 
 }  // namespace blastdb
