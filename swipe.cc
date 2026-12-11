@@ -87,7 +87,7 @@ auto clock_start(time_info & timing) -> void
 }
 
 auto clock_stop(Parameters const & parameters, DatabaseSummary const & summary,
-                time_info & timing) -> void
+                Query const & query, time_info & timing) -> void
 {
   struct tm tms;
   constexpr char const * timeformat = "%a, %e %b %Y %T UTC";
@@ -173,11 +173,11 @@ auto clock_stop(Parameters const & parameters, DatabaseSummary const & summary,
 
 
 auto work(Parameters const & parameters, ScoreMatrices const & matrices,
-          Database const & database, long const queryno) -> void
+          Database const & database, Query const & query, long const queryno) -> void
 {
   auto const & summary = blastdb::summary(database);
-  args_show(parameters, summary);
-  auto const results = hits_init(parameters, summary);
+  args_show(parameters, summary, query);
+  auto const results = hits_init(parameters, summary, query);
 
   // value-initialized (as the former global): time_info has no
   // default member initializers
@@ -187,7 +187,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices,
   // totalhits (-m 99 <totalCount>) starts from zero in the new hit
   // list of each query (hits_init(), KI-47)
 
-  auto search_plan = prepare_search(parameters, summary);
+  auto search_plan = prepare_search(parameters, summary, query);
 
   if (parameters.view==OutputFormat::plain)
   {
@@ -197,21 +197,21 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices,
 
   clock_start(run.ti);
   
-  run_threads(parameters, matrices, database, std::move(search_plan), *results, run);
+  run_threads(parameters, matrices, database, query, std::move(search_plan), *results, run);
  
   if (parameters.view == OutputFormat::plain)
   {
     fprint(out, "...............................................done\n\n");
   }
  
-  clock_stop(parameters, summary, run.ti);
+  clock_stop(parameters, summary, query, run.ti);
 
   hits_keep_best(parameters, *results);
 
   //  if (view == 0)
   //    clock_start(&ti);
 
-  align_threads(parameters, matrices, database, *results);
+  align_threads(parameters, matrices, database, query, *results);
   
   //  if (view == 0)
   //    clock_stop(&ti);
@@ -254,10 +254,13 @@ auto main(int argc, char**argv) -> int
       hits_show_begin(parameters.view);
     }
     
-    while (query_read(*reader) != 0)
+    // value-initialized: no sequence, null pointers, zero lengths
+    auto query = Query();
+
+    while (query_read(*reader, query) != 0)
     {
       
-      work(parameters, matrices, *database, queryno);
+      work(parameters, matrices, *database, query, queryno);
       
       queryno++;
     }

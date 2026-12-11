@@ -42,7 +42,8 @@
 
 constexpr int max_threads = 256;
 
-auto args_show(Parameters const & parameters, DatabaseSummary const & summary) -> void
+auto args_show(Parameters const & parameters, DatabaseSummary const & summary,
+               Query const & query) -> void
 {
   if (parameters.view == OutputFormat::plain)
   {
@@ -112,7 +113,7 @@ auto args_show(Parameters const & parameters, DatabaseSummary const & summary) -
       fprint_integer(out, qlen);
       fprint(out, " residues\n");
 
-      query_show();
+      query_show(query);
 
       if (parameters.symtype == SymbolType::blastn)
       {

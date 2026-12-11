@@ -48,9 +48,11 @@ constexpr std::size_t align_bins = frame_count + 1;
 // align_threads()), and the results of the query, whose hits are aligned
 struct AlignWork
 {
-  AlignWork(Database const & searched, QueryResults & query_results) :
-    database(searched), results(query_results) {}
+  AlignWork(Database const & searched, Query const & searched_query,
+            QueryResults & query_results) :
+    database(searched), query(searched_query), results(query_results) {}
   Database const & database;  // read by the threads
+  Query const & query;  // whose hits are aligned
   QueryResults & results;
   std::mutex mutex;
   long maxchunksize = 0;  // the largest chunk: the size of the lists
@@ -74,10 +76,10 @@ auto align_init(Parameters const & parameters, AlignWork const & work,
   // a symbol's row in the score profile of search16s(): 1 database
   // residue x 16 bytes of lanes (32 bytes with AVX2)
   auto const kernel_bytes = work.kernel_bytes;
-  long const hearraylen = query_tables_init(parameters, data,
+  long const hearraylen = query_tables_init(parameters, work.query, data,
                                             static_cast<std::ptrdiff_t>(kernel_bytes),
                                             data.qtable);
-  assert(hearraylen == longest_query_frame(parameters));
+  assert(hearraylen == longest_query_frame(parameters, work.query));
 
   //  fprintf(out, "hearray length = %ld\n", hearraylen);
 
@@ -264,7 +266,7 @@ auto align_threads_init(Parameters const & parameters, AlignWork & work) -> void
   auto const hits = hits_getcount(work.results);
 
   work.hits_sorted = hits_sort(work.results);
-  work.kernel_bytes = kernel_vector_bytes(longest_query_frame(parameters), parameters.threads);
+  work.kernel_bytes = kernel_vector_bytes(longest_query_frame(parameters, work.query), parameters.threads);
 
   work.volseqs.fill(0);
 
@@ -332,9 +334,10 @@ auto align_worker(Parameters const & parameters, ScoreMatrices const & matrices,
 }  // anonymous namespace
 
 auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices,
-                   Database const & database, QueryResults & results) -> void
+                   Database const & database, Query const & query,
+                   QueryResults & results) -> void
 {
-  AlignWork work(database, results);
+  AlignWork work(database, query, results);
   align_threads_init(parameters, work);
 
   std::vector<std::thread> workers;

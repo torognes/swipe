@@ -46,10 +46,12 @@ namespace {
 // run where the 7-bit searches are counted, and the mutexes
 struct SearchWork : SearchPlan
 {
-  SearchWork(SearchPlan plan, Database const & searched, QueryResults & query_results,
-             SearchRun & search_run) :
-    SearchPlan(std::move(plan)), database(searched), results(query_results), run(search_run) {}
+  SearchWork(SearchPlan plan, Database const & searched, Query const & searched_query,
+             QueryResults & query_results, SearchRun & search_run) :
+    SearchPlan(std::move(plan)), database(searched), query(searched_query),
+    results(query_results), run(search_run) {}
   Database const & database;  // read by the threads
+  Query const & query;  // searched by the threads
   QueryResults & results;
   SearchRun & run;
   std::mutex mutex;
@@ -70,10 +72,10 @@ auto search_init(Parameters const & parameters, SearchWork const & work,
   auto const kernel_bytes = work.kernel_bytes;
   auto const profile_row_bytes = search_block_residues * kernel_bytes;
   data.dprofile.resize(score_matrix_width * profile_row_bytes);
-  long const hearraylen = query_tables_init(parameters, data,
+  long const hearraylen = query_tables_init(parameters, work.query, data,
                                             static_cast<std::ptrdiff_t>(profile_row_bytes),
                                             data.qtable);
-  assert(hearraylen == longest_query_frame(parameters));
+  assert(hearraylen == longest_query_frame(parameters, work.query));
 
   //  fprintf(out, "hearray length = %ld\n", hearraylen);
 
@@ -377,11 +379,11 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 	  char const * q = nullptr;
 	  if (parameters.symtype == SymbolType::blastn)
 	  {
-	    q = query.nt[strand_index(qstrand)].seq;
+	    q = work.query.nt[strand_index(qstrand)].seq;
 	  }
 	  else
 	  {
-	    q = query.aa[frame_index(qstrand, qframe)].seq;
+	    q = work.query.aa[frame_index(qstrand, qframe)].seq;
 	  }
 
 	  long const score = fullsw(dbegin,
@@ -482,7 +484,7 @@ auto calc_chunks(View<long> const volume_sequences,
   return biggest_chunk_size;
 }
 
-auto longest_query_frame(Parameters const & parameters) -> long
+auto longest_query_frame(Parameters const & parameters, Query const & query) -> long
 {
   long longest = 0;
   if (parameters.symtype == SymbolType::blastn)
@@ -521,6 +523,7 @@ auto longest_query_frame(Parameters const & parameters) -> long
 // longest query length. Shared by search_init() and align_init(),
 // whose profiles have rows of 64 and 16 bytes (128 and 32 with AVX2).
 auto query_tables_init(Parameters const & parameters,
+		       Query const & query,
 		       search_data & data,
 		       std::ptrdiff_t const row_bytes,
 		       std::array<Buffer<BYTE *>, frame_count> & qtables) -> long
@@ -580,10 +583,11 @@ auto query_tables_init(Parameters const & parameters,
   return hearraylen;
 }
 
-auto prepare_search(Parameters const & parameters, DatabaseSummary const & summary) -> SearchPlan
+auto prepare_search(Parameters const & parameters, DatabaseSummary const & summary,
+                    Query const & query) -> SearchPlan
 {
   SearchPlan plan;
-  plan.kernel_bytes = kernel_vector_bytes(longest_query_frame(parameters), parameters.threads);
+  plan.kernel_bytes = kernel_vector_bytes(longest_query_frame(parameters, query), parameters.threads);
   plan.volnext = 0;
   plan.seqnext = 0;
 
@@ -605,10 +609,10 @@ auto prepare_search(Parameters const & parameters, DatabaseSummary const & summa
 }
 
 auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices,
-                 Database const & database, SearchPlan plan,
+                 Database const & database, Query const & query, SearchPlan plan,
                  QueryResults & results, SearchRun & run) -> void
 {
-  SearchWork work(std::move(plan), database, results, run);
+  SearchWork work(std::move(plan), database, query, results, run);
   std::vector<std::thread> workers;
   workers.reserve(static_cast<std::size_t>(parameters.threads));
   for (long t = 0; t < parameters.threads; t++)

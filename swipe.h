@@ -180,9 +180,12 @@ struct DatabaseSummary
   std::vector<long> volume_seqcounts;  // the sequences of each volume
 };
 
+struct Query;  // a query (below)
+
 // options.cc
 auto args_init(int argc, char * const * argv) -> Parameters;
-auto args_show(Parameters const & parameters, DatabaseSummary const & summary) -> void;
+auto args_show(Parameters const & parameters, DatabaseSummary const & summary,
+               Query const & query) -> void;
 
 
 
@@ -267,17 +270,17 @@ inline auto frame_index(long const strand, long const frame) -> std::size_t
   return (frames_per_strand * strand_index(strand)) + static_cast<std::size_t>(frame);
 }
 
-struct query_s
+// a query: its sequence (nucleotides: 2 strands; amino acids, or
+// the 6 frames of a translated query), read by query_read()
+struct Query
 {
   std::array<struct sequence, strand_count> nt; /* 2 strands */
   std::array<struct sequence, frame_count> aa; /* 6 frames */
   std::string description;
-  long dlen;
   SymbolType symtype;
   char const * sym;
 };
 
-extern struct query_s query;
 //extern char * qseq;
 //extern long qlen;
 
@@ -356,8 +359,8 @@ using QueryReaderPtr = std::unique_ptr<QueryReader, QueryReaderDelete>;
 
 auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands,
                 long query_gencode) -> QueryReaderPtr;
-auto query_read(QueryReader & reader) -> int;
-auto query_show() -> void;
+auto query_read(QueryReader & reader, Query & query) -> int;
+auto query_show(Query const & query) -> void;
 
 // the reverse complement of a nucleotide sequence, NUL-terminated, into
 // complement (at least sequence.size() + 1 bytes)
@@ -597,7 +600,9 @@ struct QueryResultsDelete
 
 using QueryResultsPtr = std::unique_ptr<QueryResults, QueryResultsDelete>;
 
-auto hits_init(Parameters const & parameters, DatabaseSummary const & summary) -> QueryResultsPtr;
+// the results of the query (they hold a reference to it)
+auto hits_init(Parameters const & parameters, DatabaseSummary const & summary,
+               Query const & query) -> QueryResultsPtr;
 // strands and frames of a hit: query and database sequence
 struct HitStrands
 {

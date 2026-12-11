@@ -114,13 +114,14 @@ auto calc_chunks(View<long> volume_sequences,
 // lengths (data.qlen) of the strands or frames searched, for a profile
 // with rows of row_bytes; returns the longest query length
 auto query_tables_init(Parameters const & parameters,
+		       Query const & query,
 		       search_data & data,
 		       std::ptrdiff_t row_bytes,
 		       std::array<Buffer<BYTE *>, frame_count> & qtables) -> long;
 
 // the length of the longest query strand or frame searched (the
 // longest query length of query_tables_init())
-auto longest_query_frame(Parameters const & parameters) -> long;
+auto longest_query_frame(Parameters const & parameters, Query const & query) -> long;
 
 // the distribution of the database sequences among the search threads:
 // chunks of each volume, handed out by search_getwork() under the mutex
@@ -136,13 +137,15 @@ struct SearchPlan
 };
 
 // search_threads.cc: the search of a query by parameters.threads threads
-auto prepare_search(Parameters const & parameters, DatabaseSummary const & summary) -> SearchPlan;
+auto prepare_search(Parameters const & parameters, DatabaseSummary const & summary,
+                    Query const & query) -> SearchPlan;
 auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices,
-                 Database const & database, SearchPlan plan,
+                 Database const & database, Query const & query, SearchPlan plan,
                  QueryResults & results, SearchRun & run) -> void;
 
 // align_threads.cc: the alignment of the hits of a query
 auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices,
-                   Database const & database, QueryResults & results) -> void;
+                   Database const & database, Query const & query,
+                   QueryResults & results) -> void;
 
 #endif  // SWIPE_SEARCH_DATA_H

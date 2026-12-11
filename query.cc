@@ -163,11 +163,10 @@ char const * const sym_ncbi_nt16u = "-ACMGRSVTWYHKDBN################";
 char const * const sym_ncbi_aa    = "-ABCDEFGHIKLMNPQRSTVWXYZU*OJ####";
 char const * const sym_sound      = "-ABCDEFGHIJKLMNOPQRSTUVWXYZabcde";
 
-struct query_s query;
-
 struct QueryReader
 {
   SymbolType symtype {};
+  char const * sym = nullptr;  // the symbols of the residues
   QueryStrands strands {};
   // the codon translation table of the genetic code of the query (-Q)
   std::array<char, translation_table_size> translation {{}};
@@ -229,29 +228,22 @@ auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrand
     fatal("Cannot open query file.");
   }
 
-  query.description.clear();
-  query.dlen = 0;
-  query.symtype = symbol_type;
   reader->symtype = symbol_type;
   reader->strands = strands;
   reader->translation = translation_table(query_gencode);
 
-  if (query.symtype == SymbolType::sound)
+  if (reader->symtype == SymbolType::sound)
   {
-    query.sym = sym_sound;
+    reader->sym = sym_sound;
   }
-  else if ((query.symtype == SymbolType::blastp) || (query.symtype == SymbolType::tblastn))
+  else if ((reader->symtype == SymbolType::blastp) || (reader->symtype == SymbolType::tblastn))
   {
-    query.sym = sym_ncbi_aa;
+    reader->sym = sym_ncbi_aa;
   }
   else
   {
-    query.sym = sym_ncbi_nt16;
+    reader->sym = sym_ncbi_nt16;
   }
-
-  // no sequence: no storage, null pointers, zero lengths
-  query.nt.fill(sequence {nullptr, 0, Buffer<char>()});
-  query.aa.fill(sequence {nullptr, 0, Buffer<char>()});
 
   read_line(reader->input, reader->line);
 
@@ -268,10 +260,9 @@ auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrand
 
 namespace {
 
-auto query_free() -> void
+auto query_free(Query & query) -> void
 {
   query.description.clear();
-  query.dlen = 0;
 
   // no sequence: no storage, null pointers, zero lengths
   query.nt.fill(sequence {nullptr, 0, Buffer<char>()});
@@ -287,18 +278,18 @@ auto QueryReaderDelete::operator()(QueryReader * const reader) const noexcept ->
     static_cast<void>(fclose(reader->input));  // an input file
   }
   delete reader;
-
-  query_free();
 }
 
-auto query_read(QueryReader & reader) -> int
+auto query_read(QueryReader & reader, Query & query) -> int
 {
   if (reader.line.empty())
   {
     return 0;
   }
 
-  query_free();
+  query_free(query);
+  query.symtype = reader.symtype;
+  query.sym = reader.sym;
 
   // read description
 
@@ -313,18 +304,14 @@ auto query_read(QueryReader & reader) -> int
   {
     header.pop_back();
   }
-  auto const len = static_cast<int>(header.size());
-
   if (header[0] == '>')
   {
     query.description.assign(header, 1, std::string::npos);
-    query.dlen = len-1;
     read_line(reader.input, reader.line);
   }
   else
   {
     query.description.clear();
-    query.dlen = 0;
   }
 
   auto size = static_cast<int>(line_buffer_size);
@@ -552,7 +539,7 @@ auto translate_codons(View<char> const sequence,
 
 
 
-auto query_show() -> void
+auto query_show(Query const & query) -> void
 {
   constexpr std::size_t linewidth = 60;
   for (std::size_t i=0; i<query.description.size(); i+=linewidth)

@@ -264,6 +264,8 @@ struct HitList
 // work() through a QueryResultsPtr, from hits_init())
 struct QueryResults
 {
+  explicit QueryResults(Query const & searched) : query(searched) {}
+  Query const & query;
   HitList hits;
   Statistics statistics;
 };
@@ -446,9 +448,10 @@ auto threshold_to_long(double const value) -> long
 
 }  // anonymous namespace
 
-auto hits_init(Parameters const & parameters, DatabaseSummary const & summary) -> QueryResultsPtr
+auto hits_init(Parameters const & parameters, DatabaseSummary const & summary,
+               Query const & query) -> QueryResultsPtr
 {
-  QueryResultsPtr results(new QueryResults());
+  QueryResultsPtr results(new QueryResults(query));
   auto & hit_list = results->hits;
   auto & statistics = results->statistics;
 
@@ -663,6 +666,7 @@ auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
                 QueryResults & results, db_thread_s & t, long i) -> void
 {
   auto & hit_list = results.hits;
+  auto const & query = results.query;
   struct hits_entry * h = &hit_entry(hit_list, i);
 
   blastdb::mapheaders(t, h->seqno, h->seqno);
@@ -752,8 +756,10 @@ struct AlignedHit
 };
 
 auto aligned_hit(Parameters const & parameters, ScoreMatrix63 const & scores,
-                 HitList const & hit_list, long const i) -> AlignedHit
+                 QueryResults const & results, long const i) -> AlignedHit
 {
+  auto const & hit_list = results.hits;
+  auto const & query = results.query;
   auto const & entry = hit_entry(hit_list, i);
   AlignedHit hit;
   hit.symtype = parameters.symtype;
@@ -1406,6 +1412,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
+  auto const & query = results.query;
   /* ParAlign XML */
   
   fprint(out, "\t<paralignOutput>\n");
@@ -1820,7 +1827,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 
     
         
-      auto const hit = aligned_hit(parameters, scores, hit_list, i);
+      auto const hit = aligned_hit(parameters, scores, results, i);
       auto const alignment = whole_align(hit);
       auto const & counts = alignment.counts;
 
@@ -1938,6 +1945,7 @@ auto hits_show_xml(Parameters const & parameters,
 		   db_thread_s const & t) -> void
 {
   auto const & hit_list = results.hits;
+  auto const & query = results.query;
   /* Simple XML */
   
   fprint(out, "<result>\n");
@@ -1984,7 +1992,7 @@ auto hits_show_xml(Parameters const & parameters,
     {
 
         
-      auto const hit = aligned_hit(parameters, scores, hit_list, i);
+      auto const hit = aligned_hit(parameters, scores, results, i);
       auto const alignment = whole_align(hit);
 
       fprint(out, "      <alignment>");
@@ -2043,7 +2051,7 @@ auto blast_program_name(SymbolType const symbol_type) -> char const *
 }
 
 // the length of the query, in nucleotides for nucleotide queries
-auto blast_query_length(SymbolType const symbol_type) -> long
+auto blast_query_length(Query const & query, SymbolType const symbol_type) -> long
 {
   auto const nucleotide_query = (symbol_type == SymbolType::blastn) ||
     (symbol_type == SymbolType::blastx) || (symbol_type == SymbolType::tblastx);
@@ -2091,8 +2099,8 @@ auto blast_query_id(long const query_index) -> std::string
 }
 
 // the head of the document, with the first query (an empty query if
-// there is none)
-auto blast_xml_head(Parameters const & parameters, long const queries) -> void
+// there is none: nullptr)
+auto blast_xml_head(Parameters const & parameters, Query const * const query) -> void
 {
   auto const query_index = 0L;
   fprint(out, "<?xml version=\"1.0\"?>\n");
@@ -2104,11 +2112,11 @@ auto blast_xml_head(Parameters const & parameters, long const queries) -> void
   blast_xml_element("  ", "BlastOutput_reference",
                     as_c_string("T. Rognes (2011) Faster Smith-Waterman database searches with inter-sequence SIMD parallelisation, BMC Bioinformatics, 12:221."));
   blast_xml_element("  ", "BlastOutput_db", as_c_string(parameters.databasename));
-  if (queries > 0)
+  if (query != nullptr)
   {
     blast_xml_element("  ", "BlastOutput_query-ID", make_view(blast_query_id(query_index)));
-    blast_xml_element("  ", "BlastOutput_query-def", make_view(query.description));
-    blast_xml_integer("  ", "BlastOutput_query-len", blast_query_length(parameters.symtype));
+    blast_xml_element("  ", "BlastOutput_query-def", make_view(query->description));
+    blast_xml_integer("  ", "BlastOutput_query-len", blast_query_length(*query, parameters.symtype));
   }
   else
   {
@@ -2226,20 +2234,21 @@ auto hits_show_xml_blast(Parameters const & parameters,
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
+  auto const & query = results.query;
   auto const symtype = parameters.symtype;
   auto const translated_query = (symtype == SymbolType::blastx) || (symtype == SymbolType::tblastx);
   auto const translated_db = (symtype == SymbolType::tblastn) || (symtype == SymbolType::tblastx);
 
   if (run.queryno == 0)
   {
-    blast_xml_head(parameters, 1);
+    blast_xml_head(parameters, & query);
   }
 
   fprint(out, "<Iteration>\n");
   blast_xml_integer("  ", "Iteration_iter-num", run.queryno + 1);
   blast_xml_element("  ", "Iteration_query-ID", make_view(blast_query_id(run.queryno)));
   blast_xml_element("  ", "Iteration_query-def", make_view(query.description));
-  blast_xml_integer("  ", "Iteration_query-len", blast_query_length(symtype));
+  blast_xml_integer("  ", "Iteration_query-len", blast_query_length(query, symtype));
   fprint(out, "<Iteration_hits>\n");
 
   for (long i = 0; i < shown.alignments; i++)
@@ -2257,7 +2266,7 @@ auto hits_show_xml_blast(Parameters const & parameters,
       definition += defline;
     }
 
-    auto const hit = aligned_hit(parameters, scores, hit_list, i);
+    auto const hit = aligned_hit(parameters, scores, results, i);
     auto alignment = whole_align(hit);
     auto const & counts = alignment.counts;
 
@@ -2380,6 +2389,7 @@ auto hits_show_tsv(Parameters const & parameters,
 {
   auto const & hit_list = results.hits;
   auto const & statistics = results.statistics;
+  auto const & query = results.query;
   if (comments == TabularComments::with)
     {
       constexpr char const * ref = "Reference: T. Rognes (2011) Faster Smith-Waterman database searches with inter-sequence SIMD parallelisation, BMC Bioinformatics, 12:221.";
@@ -2414,7 +2424,7 @@ auto hits_show_tsv(Parameters const & parameters,
     blastdb::showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
     
     
-    auto const hit = aligned_hit(parameters, scores, hit_list, i);
+    auto const hit = aligned_hit(parameters, scores, results, i);
     auto const counts = count_align(hit);
     
     auto const score = hit_entry(hit_list, i).score;
@@ -2574,7 +2584,7 @@ auto hits_show_plain(Parameters const & parameters,
 	fprint(out, '\n');
 
 
-	auto const hit = aligned_hit(parameters, scores, hit_list, i);
+	auto const hit = aligned_hit(parameters, scores, results, i);
 	auto const counts = count_align(hit);
 	      
 	fprint(out, " Identities = ");
@@ -2697,7 +2707,7 @@ auto hits_show_end(Parameters const & parameters, long const queries) -> void
   {
     if (queries == 0)
     {
-      blast_xml_head(parameters, queries);
+      blast_xml_head(parameters, nullptr);
     }
     fprint(out, "</BlastOutput_iterations>\n");
     fprint(out, "</BlastOutput>\n");
@@ -2719,6 +2729,7 @@ auto hits_show_end(Parameters const & parameters, long const queries) -> void
 auto hits_keep_best(Parameters const & parameters, QueryResults & results) -> void
 {
   auto & hit_list = results.hits;
+  auto const & query = results.query;
   auto const best_scores = parameters.show_best;
   assert(best_scores >= 0);
   if (best_scores == 0)
