@@ -180,7 +180,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices,
 {
   auto const & summary = blastdb::summary(database);
   args_show(out, parameters, summary, query);
-  auto const results = hits_init(parameters, summary, query);
+  auto const results = hits_init(out, parameters, summary, query);
 
   // value-initialized (as the former global): time_info has no
   // default member initializers
@@ -219,7 +219,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices,
   //  if (view == 0)
   //    clock_stop(&ti);
 
-  hits_show(parameters, matrices.score_63, database, *results, run);
+  hits_show(out, parameters, matrices.score_63, database, *results, run);
 }
 
 }  // anonymous namespace
@@ -266,7 +266,7 @@ auto main(int argc, char**argv) -> int
                                    parameters.querystrands, parameters.query_gencode);
     
     {
-      hits_show_begin(parameters.view);
+      hits_show_begin(out, parameters.view);
     }
     
     // value-initialized: no sequence, null pointers, zero lengths
@@ -281,7 +281,7 @@ auto main(int argc, char**argv) -> int
     }
     
     {
-      hits_show_end(parameters, queryno);
+      hits_show_end(out, parameters, queryno);
     }
   }
 

@@ -51,7 +51,7 @@
 #include <new>  // std::bad_alloc
 #include <string>
 
-// the output of the parser (/dev/null), and xml_putc(), the definition
+// the output of the parser (/dev/null); xml_putc() is the definition
 // that hits.cc provides to asnparse.cc
 FILE * sink = nullptr;
 
@@ -216,9 +216,9 @@ auto operator delete[](void * const block, std::size_t /* size */) noexcept -> v
   std::longjmp(on_fatal, 1);
 }
 
-auto xml_putc(char const symbol) noexcept -> void
+auto xml_putc(std::FILE * const out, char const symbol) noexcept -> void
 {
-  std::fputc(symbol, sink);
+  std::fputc(symbol, out);
 }
 
 extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const * data,

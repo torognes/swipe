@@ -468,7 +468,7 @@ auto parser_create(TaxidInfo show_taxid) -> Parser;
 enum struct Escaping : int { none, xml };
 
 // print a character to out, escaped as XML (&amp; &lt; &gt; &quot; &apos;)
-auto xml_putc(char symbol) noexcept -> void;
+auto xml_putc(std::FILE * out, char symbol) noexcept -> void;
 
 // deflines: whole, or only their identifier (up to the first space)
 enum struct DeflineText : int { identifier, full };
@@ -641,8 +641,8 @@ struct QueryResultsDelete
 using QueryResultsPtr = std::unique_ptr<QueryResults, QueryResultsDelete>;
 
 // the results of the query (they hold a reference to it)
-auto hits_init(Parameters const & parameters, DatabaseSummary const & summary,
-               Query const & query) -> QueryResultsPtr;
+auto hits_init(std::FILE * out, Parameters const & parameters,
+               DatabaseSummary const & summary, Query const & query) -> QueryResultsPtr;
 // strands and frames of a hit: query and database sequence
 struct HitStrands
 {
@@ -659,9 +659,9 @@ auto hits_keep_best(Parameters const & parameters, QueryResults & results) -> vo
 auto hits_getcount(QueryResults const & results) -> long;
 auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
                 QueryResults & results, blastdb::Reader & t, long i) -> void;
-auto hits_show_begin(OutputFormat view) -> void;
-auto hits_show_end(Parameters const & parameters, long queries) -> void;
-auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
+auto hits_show_begin(std::FILE * out, OutputFormat view) -> void;
+auto hits_show_end(std::FILE * out, Parameters const & parameters, long queries) -> void;
+auto hits_show(std::FILE * out, Parameters const & parameters, ScoreMatrix63 const & scores,
                Database const & database, QueryResults const & results,
                SearchRun const & run) -> void;
 // a hit of the list: its database sequence, score, strands and frames

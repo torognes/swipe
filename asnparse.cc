@@ -865,7 +865,7 @@ auto show_deflines(std::FILE * const out, asnparse_info const & p,
 	{
 	  if (p.escaping == Escaping::xml)
 	  {
-	    xml_putc(text[pos]);
+	    xml_putc(out, text[pos]);
 	  }
 	  else
 	  {
