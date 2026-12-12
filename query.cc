@@ -35,6 +35,10 @@
 #include <string>
 #include <utility>  // std::move
 
+// the output stream (stdout or the file of -o), defined in swipe.cc:
+// a global until every printer takes it as a parameter (R8)
+extern FILE * out;
+
 //   @   A   B   C   D   E   F   G   H   I   J   K   L   M   N   O
 //   P   Q   R   S   T   U   V   W   X   Y   Z   [   \   ]   ^   |
 

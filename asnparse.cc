@@ -35,6 +35,10 @@
 #include <string>
 #include <vector>
 
+// the output stream (stdout or the file of -o), defined in swipe.cc:
+// a global until every printer takes it as a parameter (R8)
+extern FILE * out;
+
 /* http://selab.janelia.org/people/farrarm/blastdbfmtv4/blastdbfmt.html */
 
 struct asnparse_info

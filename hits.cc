@@ -45,6 +45,10 @@
 #include <utility>  // std::move, std::swap
 #include <vector>
 
+// the output stream (stdout or the file of -o), defined in swipe.cc:
+// a global until every printer takes it as a parameter (R8)
+extern FILE * out;
+
 /* parameters for bit scores and expect values */
 
 namespace {

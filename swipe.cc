@@ -44,6 +44,9 @@ extern char const * const swipe_name_and_version = "SWIPE " SWIPE_VERSION;
 
 /* Other variables */
 
+// the output stream (stdout or the file of -o): a global until every
+// printer takes it as a parameter (R8)
+extern FILE * out;
 FILE * out = stdout;  // default output: stdout (--out FILE)
 
 [[noreturn]] auto fatal(char const * message) noexcept -> void
@@ -176,7 +179,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices,
           Database const & database, Query const & query, long const queryno) -> void
 {
   auto const & summary = blastdb::summary(database);
-  args_show(parameters, summary, query);
+  args_show(out, parameters, summary, query);
   auto const results = hits_init(parameters, summary, query);
 
   // value-initialized (as the former global): time_info has no
@@ -227,6 +230,18 @@ auto main(int argc, char**argv) -> int
   cpu_features_check();
 
   auto const parameters = args_init(argc, argv);
+
+  /* the output file is opened (and truncated) only once all the
+     options are checked (KI-8) */
+  if (parameters.outfile != nullptr)
+  {
+    auto * f = fopen(parameters.outfile, "w");
+    if (f == nullptr)
+    {
+      fatal("Unable to open output file for writing.");
+    }
+    out = f;
+  }
 
   // the database of the search (one per run)
   auto const database = blastdb::open(parameters);

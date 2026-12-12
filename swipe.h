@@ -192,8 +192,8 @@ struct Query;  // a query (below)
 
 // options.cc
 auto args_init(int argc, char * const * argv) -> Parameters;
-auto args_show(Parameters const & parameters, DatabaseSummary const & summary,
-               Query const & query) -> void;
+auto args_show(std::FILE * out, Parameters const & parameters,
+               DatabaseSummary const & summary, Query const & query) -> void;
 
 
 
@@ -240,8 +240,6 @@ constexpr std::size_t translation_table_size = nucleotide_codes * nucleotide_cod
 // query reader (query_init()), the one of the database (-D) by the
 // database (blastdb::open())
 auto translation_table(long tableno) -> std::array<char, translation_table_size>;
-
-extern FILE * out;
 
 
 struct sequence

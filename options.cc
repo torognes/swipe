@@ -43,8 +43,8 @@
 
 constexpr int max_threads = 256;
 
-auto args_show(Parameters const & parameters, DatabaseSummary const & summary,
-               Query const & query) -> void
+auto args_show(std::FILE * const out, Parameters const & parameters,
+               DatabaseSummary const & summary, Query const & query) -> void
 {
   if (parameters.view == OutputFormat::plain)
   {
@@ -213,7 +213,10 @@ auto args_show(Parameters const & parameters, DatabaseSummary const & summary,
 // anonymous namespace: limit visibility and usage to this translation unit
 namespace {
 
-auto args_usage(char const * const program_name) -> void
+// the usage, the version and the help are shown while the options are
+// parsed: on stdout (the file of -o is opened only once all the
+// options are checked, KI-8)
+auto args_usage(std::FILE * const out, char const * const program_name) -> void
 {
   /* options unused by BLAST: chkuxHN */
   /* options used by SWIPE:   chkuxHN  */
@@ -253,7 +256,7 @@ auto args_usage(char const * const program_name) -> void
   fprint(out, "  -z, --dbsize=NUM           set effective database size (0)\n");
 }
 
-auto args_version() -> void
+auto args_version(std::FILE * const out) -> void
 {
   constexpr char const * ref = "Reference: T. Rognes (2011) Faster Smith-Waterman database searches\nwith inter-sequence SIMD parallelisation, BMC Bioinformatics, 12:221.";
   fprint(out, as_c_string(swipe_name_and_version));
@@ -262,12 +265,12 @@ auto args_version() -> void
   fprint(out, '\n');
 }
 
-auto args_help(char const * const program_name) -> void
+auto args_help(std::FILE * const out, char const * const program_name) -> void
 {
-  args_version();
+  args_version(out);
   fprint(out, "\n");
   
-  args_usage(program_name);
+  args_usage(out, program_name);
 }
 
 // strict conversions of option values (KI-9): the whole value must be
@@ -483,13 +486,13 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	  break;
 	  
 	case 'h':
-	  args_help(parameters.progname);
+	  args_help(stdout, parameters.progname);
 	  exit(0);
 	  break;
 
 	case 'V':
 	  /* long option only: -v is --num_descriptions */
-	  args_version();
+	  args_version(stdout);
 	  exit(0);
 	  break;
 	  
@@ -599,7 +602,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	  
 	case '?':
 	default:
-	  args_usage(parameters.progname);
+	  args_usage(stdout, parameters.progname);
 	  exit(1);
 	  break;
 	}
@@ -754,18 +757,6 @@ auto args_init(int argc, char * const * argv) -> Parameters
   if (parameters.minexpect < 0.0)
   {
     fatal("Illegal minimum expect value specified.");
-  }
-
-  /* the output file is opened (and truncated) only once all the
-     options are checked (KI-8) */
-  if (parameters.outfile != nullptr)
-  {
-    auto * f = fopen(parameters.outfile, "w");
-    if (f == nullptr)
-    {
-      fatal("Unable to open output file for writing.");
-    }
-    out = f;
   }
 
   return parameters;
