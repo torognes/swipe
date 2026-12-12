@@ -25,10 +25,10 @@
 // swipe: compiled as its own translation unit (it was #included by
 // stats.cc); the NCBI names used below
 #include "swipe.h"
+#include "ignore_case.h"  // equal_ignoring_case
 #include <algorithm>  // std::find_if, std::max
 #include <array>
 #include <cmath>  // std::ceil, std::log, std::sqrt
-#include <strings.h>  // strcasecmp
 
 constexpr Int4 BLAST_MATRIX_NOMINAL = 0;
 constexpr Int4 BLAST_MATRIX_BEST = 1;
@@ -671,7 +671,7 @@ auto matrix_tables(char const * const matrix) -> MatrixTables
       { "PAM250", make_view(pam250_values), make_view(pam250_prefs) }, }};
   auto const found = std::find_if(known.begin(), known.end(),
                                   [matrix](MatrixTables const & tables) -> bool {
-                                    return strcasecmp(matrix, tables.name) == 0;
+                                    return equal_ignoring_case(matrix, tables.name);
                                   });
   return (found == known.end()) ? MatrixTables{"", View<array_of_8>{}, View<Int4>{}} : *found;
 }
