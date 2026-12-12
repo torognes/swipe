@@ -24,6 +24,8 @@
 */
 
 #include "swipe.h"
+#include "blastkar_partial.h"  // array_of_8, blast_matrix_prefs, blast_matrix_values, blastn_tables, BlastnColumn, MatrixColumn, value_of
+#include "view.h"  // View
 #include <algorithm>  // std::find_if
 #include <cmath>
 #include <cstddef>  // std::size_t

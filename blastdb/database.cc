@@ -28,11 +28,16 @@
 #include "blastdb/file.h"  // FileRegion
 #include "blastdb/volume.h"  // MappedFile, Volume, VolumeTable, uint32_bytes
 #include "blastdb/byte_load.h"  // load_uint32_be, load_uint64_be, load_uint64_host
+#include "fatal_allocator.h"  // Buffer
+#include "span.h"  // make_span, Span
+#include "symbol_type.h"  // database_is_nucleotide, database_is_translated, SymbolType
+#include "view.h"  // View
 #include <algorithm>  // std::fill, std::max
 #include <array>
 #include <cassert>
 #include <cstddef>  // std::size_t
 #include <cstdint>  // std::int64_t, std::uint64_t
+#include <cstdio>  // std::FILE
 #include <cstring>  // std::memcpy
 #include <iterator>  // std::next
 #include <memory>  // std::unique_ptr

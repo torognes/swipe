@@ -27,8 +27,11 @@
 
 #include "swipe.h"
 #include "print_view.h"  // as_c_string, fprint
+#include "symbol_type.h"  // database_is_nucleotide, database_is_translated, SymbolType
+#include "view.h"  // View
 #include <algorithm>  // std::min
 #include <cstddef>  // std::size_t
+#include <cstdio>  // std::FILE
 
 namespace {
 

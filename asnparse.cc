@@ -25,11 +25,13 @@
 
 #include "swipe.h"
 #include "print_view.h"  // fprint, fprint_spaces
+#include "view.h"  // make_view, View
 #include <algorithm>  // std::min
 #include <array>
 #include <cassert>
 #include <climits>  // CHAR_BIT
 #include <cstddef>  // std::ptrdiff_t, std::size_t
+#include <cstdio>  // fprintf, std::FILE
 #include <cstring>  // std::memcpy, std::strlen
 #include <iterator>  // std::next
 #include <string>

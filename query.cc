@@ -25,6 +25,10 @@
 
 #include "swipe.h"
 #include "print_view.h"  // as_c_string, fprint, fprint_spaces
+#include "fatal_allocator.h"  // Buffer
+#include "span.h"  // make_span, Span
+#include "symbol_type.h"  // query_is_nucleotide, query_is_translated, SymbolType
+#include "view.h"  // View
 #include <algorithm>  // std::min, std::transform
 #include <array>
 #include <cassert>

@@ -28,7 +28,11 @@
 #include "hits/alignment.h"  // aligned_hit, whole_align
 #include "hits/xml_print.h"  // xml_print
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
+#include "hits/hit_list.h"  // hits::expect_value_of, hits::hit_entry, hits::HitList, hits::percentage
+#include "symbol_type.h"  // database_is_nucleotide, database_is_translated, is_translated_search, query_is_nucleotide, query_is_translated, SymbolType
+#include "view.h"  // make_view, View
 #include <cstddef>  // std::size_t
+#include <cstdio>  // fprintf, std::FILE
 #include <cstdlib>  // std::strtol
 #include <cstring>  // std::strncmp
 #include <iterator>  // std::distance, std::next

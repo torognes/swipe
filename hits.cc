@@ -27,11 +27,16 @@
 #include "hits/hit_list.h"  // QueryResults, HitList, hit_entry, query_id
 #include "hits/formats.h"  // the printers of the output formats
 #include "print_view.h"  // fprint, fprint_integer
+#include "blastkar_partial.h"  // length_adjustment
+#include "fatal_allocator.h"  // Buffer
+#include "symbol_type.h"  // database_is_translated, query_is_translated, SymbolType
+#include "view.h"  // make_view, View
 #include <algorithm>  // std::min, std::move_backward, std::sort
 #include <cassert>
 #include <cmath>  // std::isnan
 #include <cstddef>  // std::size_t
 #include <cstdint>  // std::int64_t, INT64_C
+#include <cstdio>  // std::FILE
 #include <iterator>  // std::next
 #include <limits>
 #include <mutex>  // std::mutex, std::lock_guard

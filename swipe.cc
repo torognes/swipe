@@ -27,7 +27,9 @@
 #include "arch/cpu_features.h"  // cpu_features_check
 #include "search_data.h"  // prepare_search, run_threads, align_threads
 #include "print_view.h"  // as_c_string, fprint
+#include "symbol_type.h"  // SymbolType
 #include <cassert>
+#include <chrono>  // std::chrono::steady_clock
 #include <cstddef>  // size_t
 #include <cstdio>  // std::FILE, std::fclose, std::ferror, std::fflush, fopen
 #include <cstdlib>  // exit, posix_memalign

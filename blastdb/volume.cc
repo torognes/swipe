@@ -25,6 +25,10 @@
 
 #include "blastdb/volume.h"
 #include "swipe.h"  // SymbolType, fatal
+#include "blastdb/alias.h"  // blastdb::al_info_t
+#include "blastdb/byte_load.h"  // load_uint32_be, load_uint64_host
+#include "blastdb/file.h"  // blastdb::file_size
+#include "symbol_type.h"  // database_is_nucleotide, SymbolType
 #include <algorithm>  // std::find
 #include <cstdint>  // std::int64_t
 #include <iterator>  // std::distance, std::next
