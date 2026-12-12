@@ -280,11 +280,11 @@ auto QueryReaderDelete::operator()(QueryReader * const reader) const noexcept ->
   delete reader;
 }
 
-auto query_read(QueryReader & reader, Query & query) -> int
+auto query_read(QueryReader & reader, Query & query) -> bool
 {
   if (reader.line.empty())
   {
-    return 0;
+    return false;
   }
 
   query_free(query);
@@ -393,7 +393,7 @@ auto query_read(QueryReader & reader, Query & query) -> int
     query.aa[0].len = query_length;
   }
 
-  return 1;
+  return true;
 }
 
 auto reverse_complement(View<char> const sequence, Span<char> const complement) -> void

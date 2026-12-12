@@ -1629,7 +1629,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 
     auto const anchor = make_anchor(hit_list, query.symtype, run.queryno, i);
 
-    auto const deflinetable = blastdb::parse_header(t, make_view(hit_entry(hit_list, i).header_address), 1);
+    auto const deflinetable = blastdb::parse_header(t, make_view(hit_entry(hit_list, i).header_address), GiNumbers::shown);
     auto const parts = hits_defline_split(deflinetable[0].c_str());
 
     fprint(out, "\t\t\t<shortVersionHit>\n");
@@ -1720,7 +1720,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
       fprint(out, make_view(anchor));
       fprint(out, "</longVersionAnchor>\n");
       
-      auto const deflinetable = blastdb::parse_header(t, make_view(hit_entry(hit_list, i).header_address), 1);
+      auto const deflinetable = blastdb::parse_header(t, make_view(hit_entry(hit_list, i).header_address), GiNumbers::shown);
       fprint(out, "\t\t\t\t<linkContainer>\n");
       
       for (auto const & defline : deflinetable)
@@ -2419,7 +2419,7 @@ auto hits_show_tsv(Parameters const & parameters,
     show_description(query.description);
     fprint(out, '\t');
     HeaderLayout layout;
-    layout.show_gis = 1;
+    layout.show_gis = GiNumbers::shown;
     layout.text = DeflineText::identifier;
     blastdb::showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
     

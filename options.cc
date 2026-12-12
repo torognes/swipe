@@ -26,6 +26,7 @@
 #include "swipe.h"
 #include "arch/cpu_features.h"  // cpu_features_show
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
+#include <algorithm>  // std::find_if
 #include <array>
 #include <cassert>
 #include <cerrno>  // errno, ERANGE
@@ -33,7 +34,7 @@
 #include <cstddef>  // std::size_t
 #include <cstdint>  // std::int64_t
 #include <cstdlib>  // std::strtol, std::strtod
-#include <cstring>  // std::strlen
+#include <cstring>  // std::strcmp, std::strlen
 #include <limits>
 #include <string>
 #include <getopt.h>  // getopt_long, struct option, optarg, opterr (GNU)
@@ -169,10 +170,10 @@ auto args_show(Parameters const & parameters, DatabaseSummary const & summary,
         fprint(out, "\n");
       }
       fprint(out, "Show gi's:         ");
-      fprint_integer(out, parameters.show_gis);
+      fprint_integer(out, (parameters.show_gis == GiNumbers::shown) ? 1 : 0);
       fprint(out, "\n");
       fprint(out, "Show taxid's:      ");
-      fprint_integer(out, parameters.show_taxid);
+      fprint_integer(out, (parameters.show_taxid == TaxidInfo::shown) ? 1 : 0);
       fprint(out, "\n");
       fprint(out, "Threads:           ");
       fprint_integer(out, parameters.threads);
@@ -299,6 +300,34 @@ auto parse_double(char const * const text, char const * const message) -> double
   return value;
 }
 
+// the program of -p: a name, else its number (0 to 5)
+auto parse_program(char const * const text) -> SymbolType
+{
+  struct Program
+  {
+    char const * name;
+    SymbolType symtype;
+  };
+  static std::array<Program, 6> const programs {{
+      { "blastn", SymbolType::blastn },
+      { "blastp", SymbolType::blastp },
+      { "blastx", SymbolType::blastx },
+      { "tblastn", SymbolType::tblastn },
+      { "tblastx", SymbolType::tblastx },
+      { "sound", SymbolType::sound },
+  }};
+  auto const found = std::find_if(programs.begin(), programs.end(),
+                                  [text](Program const & program) -> bool {
+                                    return std::strcmp(text, program.name) == 0;
+                                  });
+  if (found != programs.end())
+  {
+    return found->symtype;
+  }
+  return static_cast<SymbolType>(parse_long(text, "Illegal symbol type."));
+}
+
+
 // the effective database size accepts the real notation of blastall's
 // -z (e.g. 7.06e+06, GitHub #9), but must be a non-negative integer
 auto parse_dbsize(char const * const text) -> std::int64_t
@@ -375,6 +404,9 @@ auto args_init(int argc, char * const * argv) -> Parameters
   // zero is a valid value (KI-6)
   auto gapopen_given = false;
   auto gapextend_given = false;
+
+  // the dump mode (-N), checked with the other options below
+  long dump_mode = 0;
   
   while (true)
     {
@@ -463,7 +495,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	  
 	case 'H':
 	  /* show_taxid */
-	  parameters.show_taxid = 1;
+	  parameters.show_taxid = TaxidInfo::shown;
 	  break;
 	  
 	case 'i':
@@ -473,7 +505,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	  
 	case 'I':
 	  /* show_gis */
-	  parameters.show_gis = 1;
+	  parameters.show_gis = GiNumbers::shown;
 	  break;
 	  
 	case 'k':
@@ -498,7 +530,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	  
 	case 'N':
 	  /* dump */
-	  parameters.dump = parse_long(optarg, "Illegal dump mode.");
+	  dump_mode = parse_long(optarg, "Illegal dump mode.");
 	  break;
 	  
 	case 'o':
@@ -508,34 +540,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	  
 	case 'p':
 	  /* symtype */
-	  if (strcmp(optarg, "blastn") == 0)
-	  {
-	    parameters.symtype = SymbolType::blastn;
-	  }
-	  else if (strcmp(optarg, "blastp") == 0)
-	  {
-	    parameters.symtype = SymbolType::blastp;
-	  }
-	  else if (strcmp(optarg, "blastx") == 0)
-	  {
-	    parameters.symtype = SymbolType::blastx;
-	  }
-	  else if (strcmp(optarg, "tblastn") == 0)
-	  {
-	    parameters.symtype = SymbolType::tblastn;
-	  }
-	  else if (strcmp(optarg, "tblastx") == 0)
-	  {
-	    parameters.symtype = SymbolType::tblastx;
-	  }
-	  else if (strcmp(optarg, "sound") == 0)
-	  {
-	    parameters.symtype = SymbolType::sound;
-	  }
-	  else
-	  {
-	    parameters.symtype = static_cast<SymbolType>(parse_long(optarg, "Illegal symbol type."));
-	  }
+	  parameters.symtype = parse_program(optarg);
 	  break;
 	  
 	case 'q':
@@ -707,10 +712,11 @@ auto args_init(int argc, char * const * argv) -> Parameters
     fatal("Illegal database genetic code specified.");
   }
 
-  if ((parameters.dump < 0) || (parameters.dump > 2))
+  if ((dump_mode < 0) || (dump_mode > 2))
   {
     fatal("Illegal dump mode.");
   }
+  parameters.dump = static_cast<DumpMode>(dump_mode);
 
   /* ranges of the result limits (KI-7, KI-9) */
   if (parameters.maxmatches < 0)

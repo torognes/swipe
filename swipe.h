@@ -115,15 +115,23 @@ constexpr long default_mismatchscore = -3;
 constexpr long default_threads = 1;
 constexpr OutputFormat default_view = OutputFormat::plain;
 constexpr SymbolType default_symtype = SymbolType::blastp;
-constexpr long default_show_gis = 0;
-constexpr long default_show_taxid = 0;
+// the gi numbers in the deflines (-I), the taxids and memberships (-H)
+enum struct GiNumbers : unsigned char { hidden, shown };
+enum struct TaxidInfo : unsigned char { hidden, shown };
+
+constexpr GiNumbers default_show_gis = GiNumbers::hidden;
+constexpr TaxidInfo default_show_taxid = TaxidInfo::hidden;
 constexpr double default_expect = 10.0;
 constexpr double default_minexpect = 0.0;
 constexpr QueryStrands default_querystrands = QueryStrands::both;
 constexpr long default_query_gencode = 1;
 constexpr long default_db_gencode = 1;
 constexpr long default_subalignments = 1;
-constexpr long default_dump = 0;
+// the database dump (-N): none, or each sequence with its deflines on
+// one header line (joined) or with one record per defline (split)
+enum struct DumpMode : unsigned char { none = 0, joined = 1, split = 2 };
+
+constexpr DumpMode default_dump = DumpMode::none;
 constexpr std::int64_t default_effdbsize = 0;
 
 // the command-line options, final once args_init() has parsed and
@@ -131,12 +139,12 @@ constexpr std::int64_t default_effdbsize = 0;
 // the score matrix or of the symbol type); gapopenextend is derived
 struct Parameters
 {
-  char * progname = nullptr;
+  char const * progname = nullptr;
   char const * matrixname = "";
   char const * databasename = default_databasename;
   char const * queryname = default_queryname;
-  char * taxidfilename = nullptr;
-  char * outfile = nullptr;
+  char const * taxidfilename = nullptr;
+  char const * outfile = nullptr;
   double expect = default_expect;
   double minexpect = default_minexpect;
   long alignments = default_alignments;
@@ -153,12 +161,12 @@ struct Parameters
   SymbolType symtype = default_symtype;
   QueryStrands querystrands = default_querystrands;
   OutputFormat view = default_view;
-  long show_gis = default_show_gis;
-  long show_taxid = default_show_taxid;
+  GiNumbers show_gis = default_show_gis;
+  TaxidInfo show_taxid = default_show_taxid;
   long query_gencode = default_query_gencode;
   long db_gencode = default_db_gencode;
   long subalignments = default_subalignments;
-  long dump = default_dump;
+  DumpMode dump = default_dump;
   std::int64_t effdbsize = default_effdbsize;
 };
 
@@ -327,7 +335,7 @@ struct SearchRun
 namespace blastdb {
 
 // what a thread needs to read the sequences of the database
-// (database.cc: its window over the sequence file, and the buffers of
+// (blastdb/database.cc: its window over the sequence file, and the buffers of
 // the sequences it decodes, one per channel of the kernels), owned by
 // a SequenceReaderPtr
 struct SequenceReader;
@@ -340,7 +348,7 @@ struct SequenceReaderDelete
 using SequenceReaderPtr = std::unique_ptr<SequenceReader, SequenceReaderDelete>;
 
 // what a thread needs to read the headers of the database
-// (database.cc: its window over the header file, and its header
+// (blastdb/database.cc: its window over the header file, and its header
 // parser), owned by a HeaderReaderPtr
 struct HeaderReader;
 
@@ -382,7 +390,7 @@ using QueryReaderPtr = std::unique_ptr<QueryReader, QueryReaderDelete>;
 
 auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands,
                 long query_gencode) -> QueryReaderPtr;
-auto query_read(QueryReader & reader, Query & query) -> int;
+auto query_read(QueryReader & reader, Query & query) -> bool;
 auto query_show(Query const & query) -> void;
 
 // the reverse complement of a nucleotide sequence, NUL-terminated, into
@@ -456,7 +464,7 @@ struct ParserDelete
 
 using Parser = std::unique_ptr<asnparse_info, ParserDelete>;
 
-auto parser_create(long show_taxid) -> Parser;
+auto parser_create(TaxidInfo show_taxid) -> Parser;
 
 // XML outputs: the five special characters are escaped (KI-27)
 enum struct Escaping : int { none, xml };
@@ -472,7 +480,7 @@ enum struct DeflineText : int { identifier, full };
 // line, neither truncated nor padded)
 struct HeaderLayout
 {
-  long show_gis = 0;  // non-zero: show the gi numbers (-I)
+  GiNumbers show_gis = GiNumbers::hidden;  // shown: the gi numbers (-I)
   long indent = 0;  // continuation lines, when maxdeflines > 1
   long maxlen = 0;  // truncated after maxlen characters (0: never)
   long linelen = LONG_MAX;  // wrapped and padded to linelen (LONG_MAX: never)
@@ -485,10 +493,14 @@ struct HeaderLayout
 // per taxid
 struct TaxidFilter
 {
-  // non-zero when the taxid passes the filter (always, without -x)
-  auto check(long taxid) const -> long;
-  // true with -x
-  auto is_active() const -> bool;
+  // true when the taxid passes the filter (always, without -x)
+  auto check(long taxid) const -> bool;
+  // true with -x (inline: called for every database sequence by
+  // blastdb::check_inclusion())
+  auto is_active() const -> bool
+  {
+    return not bitmap_.empty();
+  }
   // the taxids of the file, separated by white space (fatal error
   // when the file cannot be opened or holds an illegal taxid)
   auto read(char const * filename) -> void;
@@ -503,12 +515,12 @@ auto parse_header(asnparse_info & p, View<char> header, long memb, TaxidFilter c
 		  HeaderLayout const & layout) -> void;
 
 // the deflines of a header that pass the membership and taxid filters
-auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids, long show_gis) -> std::vector<std::string>;
+auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids, GiNumbers show_gis) -> std::vector<std::string>;
 
 auto parse_getdeflinecount(asnparse_info & p, View<char> header,
                            long memb, TaxidFilter const & taxids) -> long;
 
-// the database (database.cc: its volumes, files and filters), owned
+// the database (blastdb/database.cc: its volumes, files and filters), owned
 // by a DatabasePtr from blastdb::open(); its files are closed by the
 // deleter
 struct Database;
@@ -530,15 +542,15 @@ auto make_header_reader(Database const & database) -> HeaderReaderPtr;
 auto make_reader(Database const & database) -> Reader;
 
 auto parse_header(HeaderReader & t, View<char> header,
-                  long show_gis) -> std::vector<std::string>;
+                  GiNumbers show_gis) -> std::vector<std::string>;
 
 auto showheader(HeaderReader & t, View<char> header,
                 HeaderLayout const & layout) -> void;
 
 auto show_fasta(Reader & t, long seqno,
-                StrandFrame where, long split) -> void;
+                StrandFrame where, DumpMode mode) -> void;
 
-auto check_inclusion(HeaderReader & t, long seqno) -> long;
+auto check_inclusion(HeaderReader & t, long seqno) -> bool;
 
 auto mapsequences(SequenceReader & t, long firstseqno, long lastseqno) -> void;
 auto mapheaders(HeaderReader & t, long firstseqno, long lastseqno) -> void;
