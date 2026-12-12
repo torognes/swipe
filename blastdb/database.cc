@@ -620,7 +620,7 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
     {
       /* translation */
 
-      long const plen = (nt_length - frame) / 3;
+      long const plen = (nt_length - frame) / codon_length;
       
       if (xxbuffer.size() < static_cast<std::size_t>(plen + 1))
       {

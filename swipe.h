@@ -90,6 +90,12 @@ enum struct QueryStrands : long
 constexpr long plus_strand = 0;
 constexpr long minus_strand = 1;
 
+// the mark of a strand in the outputs: '+' (plus) or '-' (minus)
+inline auto strand_sign(long const strand) noexcept -> char
+{
+  return (strand != plus_strand) ? '-' : '+';
+}
+
 // true when the query strand of index strand (0: plus, 1: minus) is
 // searched
 inline auto searches_strand(QueryStrands const strands, long const strand) -> bool
@@ -266,6 +272,12 @@ struct sequence
 constexpr std::size_t strand_count = 2;
 constexpr std::size_t frames_per_strand = 3;
 constexpr std::size_t frame_count = strand_count * frames_per_strand;
+
+// the last reading frame of a strand (frames are numbered from 0)
+constexpr long last_reading_frame = static_cast<long>(frames_per_strand) - 1;
+
+// the nucleotides of a codon (one amino acid of a translated sequence)
+constexpr long codon_length = 3;
 
 // the index of a query strand (0: plus, 1: minus), and of a frame of a
 // translated query or of its search tables: (3 x strand) + frame

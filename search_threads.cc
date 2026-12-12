@@ -440,8 +440,6 @@ auto searched_frames(Parameters const & parameters) noexcept -> SearchedFrames
     (symtype == SymbolType::tblastx);
   auto const translated_database = (symtype == SymbolType::tblastn) or
     (symtype == SymbolType::tblastx);
-  constexpr auto last_frame = static_cast<long>(frames_per_strand) - 1;
-
   SearchedFrames frames {{plus_strand, plus_strand, 0, 0},
                          {plus_strand, plus_strand, 0, 0}};
   if (nucleotide_query)
@@ -453,12 +451,12 @@ auto searched_frames(Parameters const & parameters) noexcept -> SearchedFrames
   }
   if (translated_query)
   {
-    frames.query.last_frame = last_frame;
+    frames.query.last_frame = last_reading_frame;
   }
   if (translated_database)
   {
     frames.database.last_strand = minus_strand;
-    frames.database.last_frame = last_frame;
+    frames.database.last_frame = last_reading_frame;
   }
   return frames;
 }
@@ -468,7 +466,7 @@ auto longest_query_frame(Parameters const & parameters, Query const & query) -> 
   long longest = 0;
   if (parameters.symtype == SymbolType::blastn)
   {
-    for (long s = 0; s < 2; s++)
+    for (long s = plus_strand; s <= minus_strand; s++)
     {
       if (searches_strand(parameters.querystrands, s))
       {
@@ -482,11 +480,11 @@ auto longest_query_frame(Parameters const & parameters, Query const & query) -> 
   }
   else if ((parameters.symtype == SymbolType::blastx) || (parameters.symtype == SymbolType::tblastx))
   {
-    for (long s = 0; s < 2; s++)
+    for (long s = plus_strand; s <= minus_strand; s++)
     {
       if (searches_strand(parameters.querystrands, s))
       {
-        for (long f = 0; f < 3; f++)
+        for (long f = 0; f <= last_reading_frame; f++)
         {
           longest = std::max(longest, query.aa[frame_index(s, f)].len);
         }
@@ -523,7 +521,7 @@ auto query_tables_init(Parameters const & parameters,
 
   if (parameters.symtype == SymbolType::blastn)
   {
-    for (long s = 0; s < 2; s++)
+    for (long s = plus_strand; s <= minus_strand; s++)
     {
       if (searches_strand(parameters.querystrands, s))
       {
@@ -543,11 +541,11 @@ auto query_tables_init(Parameters const & parameters,
   }
   else if ((parameters.symtype == SymbolType::blastx) || (parameters.symtype == SymbolType::tblastx))
   {
-    for (long s = 0; s < 2; s++)
+    for (long s = plus_strand; s <= minus_strand; s++)
     {
       if (searches_strand(parameters.querystrands, s))
       {
-	for(long f=0; f<3; f++)
+	for (long f = 0; f <= last_reading_frame; f++)
 	{
 	  long const qlen = query.aa[frame_index(s, f)].len;
 	  data.qlen[frame_index(s, f)] = qlen;

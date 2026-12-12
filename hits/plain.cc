@@ -173,28 +173,24 @@ auto hits_show_plain(std::FILE * const out, Parameters const & parameters,
 	if (parameters.symtype == SymbolType::blastn)
 	{
 	  fprint(out, ' ');
-	  fprint(out, (hit.dstrand != 0) ? '-' : '+');
+	  fprint(out, strand_sign(hit.dstrand));
 	}
 	else if (parameters.symtype == SymbolType::blastx)
 	{
 	  fprint(out, ' ');
-	  fprint(out, (hit.qstrand != 0) ? '-' : '+');
-	  fprint_integer(out, hit.qframe+1);
+	  fprint_frame(out, hit.qstrand, hit.qframe);
 	}
 	else if (parameters.symtype == SymbolType::tblastn)
 	{
 	  fprint(out, ' ');
-	  fprint(out, (hit.dstrand != 0) ? '-' : '+');
-	  fprint_integer(out, hit.dframe+1);
+	  fprint_frame(out, hit.dstrand, hit.dframe);
 	}
 	else if (parameters.symtype == SymbolType::tblastx)
 	{
 	  fprint(out, ' ');
-	  fprint(out, (hit.qstrand != 0) ? '-' : '+');
-	  fprint_integer(out, hit.qframe + 1);
+	  fprint_frame(out, hit.qstrand, hit.qframe);
 	  fprint(out, '/');
-	  fprint(out, (hit.dstrand != 0) ? '-' : '+');
-	  fprint_integer(out, hit.dframe + 1);
+	  fprint_frame(out, hit.dstrand, hit.dframe);
 	}
 
 	if (statistics.available != 0)
@@ -300,25 +296,21 @@ auto hits_show_plain(std::FILE * const out, Parameters const & parameters,
 	else if (parameters.symtype == SymbolType::blastx)
 	{
 	  fprint(out, " Frame = ");
-	  fprint(out, (hit_entry(hit_list, i).qstrand != 0) ? '-':'+');
-	  fprint_integer(out, hit_entry(hit_list, i).qframe+1);
+	  fprint_frame(out, hit_entry(hit_list, i).qstrand, hit_entry(hit_list, i).qframe);
 	  fprint(out, '\n');
 	}
 	else if (parameters.symtype == SymbolType::tblastn)
 	{
 	  fprint(out, " Frame = ");
-	  fprint(out, (hit_entry(hit_list, i).dstrand != 0) ? '-':'+');
-	  fprint_integer(out, hit_entry(hit_list, i).dframe+1);
+	  fprint_frame(out, hit_entry(hit_list, i).dstrand, hit_entry(hit_list, i).dframe);
 	  fprint(out, '\n');
 	}
 	else if (parameters.symtype == SymbolType::tblastx)
 	{
 	  fprint(out, " Frame = ");
-	  fprint(out, (hit_entry(hit_list, i).qstrand != 0) ? '-' : '+');
-	  fprint_integer(out, hit_entry(hit_list, i).qframe + 1);
+	  fprint_frame(out, hit_entry(hit_list, i).qstrand, hit_entry(hit_list, i).qframe);
 	  fprint(out, " / ");
-	  fprint(out, (hit_entry(hit_list, i).dstrand != 0) ? '-' : '+');
-	  fprint_integer(out, hit_entry(hit_list, i).dframe + 1);
+	  fprint_frame(out, hit_entry(hit_list, i).dstrand, hit_entry(hit_list, i).dframe);
 	  fprint(out, '\n');
 	}
 

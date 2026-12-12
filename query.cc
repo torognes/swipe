@@ -201,7 +201,7 @@ auto translate(View<char> const sequence, StrandFrame const where,
 	       std::array<char, translation_table_size> const & table,
 	       Buffer<char> & protein) -> long
 {
-  long const plen = (static_cast<long>(sequence.size()) - where.frame) / 3;
+  long const plen = (static_cast<long>(sequence.size()) - where.frame) / codon_length;
   assert(plen >= 0);
   protein.resize(1 + static_cast<std::size_t>(plen));
   return translate_codons(sequence, where, table, make_span(protein));
@@ -372,11 +372,11 @@ auto query_read(QueryReader & reader, Query & query) -> bool
     
     if ((reader.symtype == SymbolType::blastx) || (reader.symtype == SymbolType::tblastx))
     {
-      for(long s=0; s<2; s++)
+      for (long s = plus_strand; s <= minus_strand; s++)
       {
 	if (searches_strand(reader.strands, s))
 	{
-	  for(long f=0; f<3; f++)
+	  for (long f = 0; f <= last_reading_frame; f++)
 	  {
 	    struct sequence & frame_sequence = query.aa[frame_index(s, f)];
 	    frame_sequence.len = translate(query.nt[0].view(), {s, f}, reader.translation, frame_sequence.storage);
@@ -502,7 +502,7 @@ auto translate_codons(View<char> const sequence,
 
   long pos = 0;
   long ppos = 0;
-  long const plen = (dlen - frame) / 3;
+  long const plen = (dlen - frame) / codon_length;
   assert(plen >= 0);
   assert(prot.size() > static_cast<std::size_t>(plen));  // room for the NUL
 

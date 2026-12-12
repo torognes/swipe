@@ -47,10 +47,6 @@ auto make_anchor(HitList const & hit_list, SymbolType symbol_type, long query_in
                  long i) -> std::string
 {
   auto const & hit = hit_entry(hit_list, i);
-  auto const sign = [](long const strand) -> char
-  {
-    return (strand != 0) ? '-' : '+';
-  };
   auto const prefix = std::to_string(query_index) + "_" + std::to_string(hit.seqno);
 
   switch(symbol_type)
@@ -58,14 +54,14 @@ auto make_anchor(HitList const & hit_list, SymbolType symbol_type, long query_in
   case SymbolType::blastn:
     // blastn: the strand of a hit is stored as its database strand
     // (KI-29)
-    return prefix + "__" + sign(hit.dstrand) + "__+";
+    return prefix + "__" + strand_sign(hit.dstrand) + "__+";
   case SymbolType::blastx:
-    return prefix + "_" + std::to_string(hit.qframe + 1) + "_" + sign(hit.qstrand) + "__";
+    return prefix + "_" + std::to_string(hit.qframe + 1) + "_" + strand_sign(hit.qstrand) + "__";
   case SymbolType::tblastn:
-    return prefix + "___" + std::to_string(hit.dframe + 1) + "_" + sign(hit.dstrand);
+    return prefix + "___" + std::to_string(hit.dframe + 1) + "_" + strand_sign(hit.dstrand);
   case SymbolType::tblastx:
-    return prefix + "_" + std::to_string(hit.qframe + 1) + "_" + sign(hit.qstrand)
-      + "_" + std::to_string(hit.dframe + 1) + "_" + sign(hit.dstrand);
+    return prefix + "_" + std::to_string(hit.qframe + 1) + "_" + strand_sign(hit.qstrand)
+      + "_" + std::to_string(hit.dframe + 1) + "_" + strand_sign(hit.dstrand);
   default:
     return prefix + "____";
   }
@@ -415,31 +411,27 @@ auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters
     if (parameters.symtype == SymbolType::blastn)
     {
       fprint(out, "\t\t\t\t<shortVersionStrand>");
-      fprint(out, (hit_entry(hit_list, i).dstrand != 0) ? '-' : '+');
+      fprint(out, strand_sign(hit_entry(hit_list, i).dstrand));
       fprint(out, "</shortVersionStrand>\n");
     }
     else if (parameters.symtype == SymbolType::blastx)
     {
       fprint(out, "\t\t\t\t<shortVersionFrame>");
-      fprint(out, (hit_entry(hit_list, i).qstrand != 0) ? '-' : '+');
-      fprint_integer(out, hit_entry(hit_list, i).qframe+1);
+      fprint_frame(out, hit_entry(hit_list, i).qstrand, hit_entry(hit_list, i).qframe);
       fprint(out, "</shortVersionFrame>\n");
     }
     else if (parameters.symtype == SymbolType::tblastn)
     {
       fprint(out, "\t\t\t\t<shortVersionFrame>");
-      fprint(out, (hit_entry(hit_list, i).dstrand != 0) ? '-' : '+');
-      fprint_integer(out, hit_entry(hit_list, i).dframe+1);
+      fprint_frame(out, hit_entry(hit_list, i).dstrand, hit_entry(hit_list, i).dframe);
       fprint(out, "</shortVersionFrame>\n");
     }
     else if (parameters.symtype == SymbolType::tblastx)
     {
       fprint(out, "\t\t\t\t<shortVersionFrame>");
-      fprint(out, (hit_entry(hit_list, i).qstrand != 0) ? '-' : '+');
-      fprint_integer(out, hit_entry(hit_list, i).qframe+1);
+      fprint_frame(out, hit_entry(hit_list, i).qstrand, hit_entry(hit_list, i).qframe);
       fprint(out, '/');
-      fprint(out, (hit_entry(hit_list, i).dstrand != 0) ? '-' : '+');
-      fprint_integer(out, hit_entry(hit_list, i).dframe+1);
+      fprint_frame(out, hit_entry(hit_list, i).dstrand, hit_entry(hit_list, i).dframe);
       fprint(out, "</shortVersionFrame>\n");
     }
     fprint(out, "\t\t\t\t<shortVersionScore>");
@@ -545,7 +537,7 @@ auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters
 	{
 	  fprint(out, "\t\t\t\t\t<longVersionQueryFrame>\n");
 	  fprint(out, "\t\t\t\t\t\t<queryStrand>");
-	  fprint(out, (hit_entry(hit_list, i).qstrand != 0) ? '-' : '+');
+	  fprint(out, strand_sign(hit_entry(hit_list, i).qstrand));
 	  fprint(out, "</queryStrand>\n");
 	  fprint(out, "\t\t\t\t\t\t<queryFrame>");
 	  fprint_integer(out, hit_entry(hit_list, i).qframe+1);
@@ -557,7 +549,7 @@ auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters
 	{
 	  fprint(out, "\t\t\t\t\t<longVersionDatabaseFrame>\n");
 	  fprint(out, "\t\t\t\t\t\t<databaseStrand>");
-	  fprint(out, (hit_entry(hit_list, i).dstrand != 0) ? '-' : '+');
+	  fprint(out, strand_sign(hit_entry(hit_list, i).dstrand));
 	  fprint(out, "</databaseStrand>\n");
 	  fprint(out, "\t\t\t\t\t\t<databaseFrame>");
 	  fprint_integer(out, hit_entry(hit_list, i).dframe+1);
