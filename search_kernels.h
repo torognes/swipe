@@ -34,7 +34,37 @@
 #ifndef SWIPE_SEARCH_KERNELS_H
 #define SWIPE_SEARCH_KERNELS_H
 
-#include "swipe.h"  // BYTE, WORD, blastdb::SequenceReader, blastdb::SequenceReaderPtr
+#include "swipe.h"  // BYTE, WORD, Span, View, blastdb::SequenceReader, blastdb::SequenceReaderPtr
+
+// the parameters of a kernel call, in three groups (cells: BYTE for the
+// 7-bit kernels, WORD for the 16-bit kernels)
+
+// the query side, the same for every database sequence of the call
+template <typename Cell>
+struct KernelQuery
+{
+  Cell * * profile;  // a row of the query score profile per query position (q_start)
+  long length;       // the query positions (qlen)
+  Cell gap_open;     // the penalty of the first position of a gap (open + extend)
+  Cell gap_extend;   // the penalty of each next position
+};
+
+// the work arrays of the calling thread
+template <typename Cell>
+struct KernelBuffers
+{
+  Cell * dprofile;  // the score profile of a block of database residues
+  Cell * hearray;   // the H and E scores of the query positions
+};
+
+// the database entries of the call, and their results (one per entry)
+struct KernelBatch
+{
+  View<long> seqnos;   // packed entries (sequence number, strand, frame)
+  Span<long> scores;
+  Span<long> bestpos;  // 16-bit kernels: the database end of the best cell (7-bit: empty)
+  Span<long> bestq;    // search16s: the query end of the best cell (otherwise: empty)
+};
 
 
 auto search7(BYTE * * q_start,

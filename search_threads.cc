@@ -361,17 +361,12 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 	    
 	// fprintf(out, "Searching seqnos %ld to %ld\n", data.in_list[0], data.in_list[data.in_count-1]);
 
-	search7_dispatch(qtable,
-			 gapopenextend_7,
-			 gapextend_7,
+	search7_dispatch({qtable, qlen, gapopenextend_7, gapextend_7},
 			 matrices,
-			 data.dprofile.data(),
-			 data.hearray.data(),
+			 {data.dprofile.data(), data.hearray.data()},
 			 *data.dbt.sequences,
-			 static_cast<long>(data.in_count),
-			 data.in_list.data(),
-			 data.scores.data(),
-			 qlen,
+			 {make_view(data.in_list).first(data.in_count),
+			  make_span(data.scores).first(data.in_count), {}, {}},
 			 work.kernel_bytes);
 
 	enter_or_pass(parameters, matrices.limit_7, {qstrand, qframe}, work, data);
@@ -387,18 +382,15 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 	  
 	// the 16-bit penalties are only used when they fit (KI-13:
 	// otherwise no 16-bit result is accepted)
-	search16_dispatch(reinterpret_cast<WORD**>(qtable),
-			  static_cast<WORD>(parameters.gapopenextend),
-			  static_cast<WORD>(parameters.gapextend),
+	search16_dispatch({reinterpret_cast<WORD**>(qtable), qlen,
+			   static_cast<WORD>(parameters.gapopenextend),
+			   static_cast<WORD>(parameters.gapextend)},
 			  matrices,
-			  buffer_as<WORD>(data.dprofile),
-			  buffer_as<WORD>(data.hearray),
+			  {buffer_as<WORD>(data.dprofile), buffer_as<WORD>(data.hearray)},
 			  *data.dbt.sequences,
-			  static_cast<long>(data.in_count),
-			  data.in_list.data(),
-			  data.scores.data(),
-			  data.bestpos.data(),
-			  static_cast<int>(qlen),
+			  {make_view(data.in_list).first(data.in_count),
+			   make_span(data.scores).first(data.in_count),
+			   make_span(data.bestpos).first(data.in_count), {}},
 			  work.kernel_bytes);
     
 	enter_or_pass(parameters, matrices.limit_16, {qstrand, qframe}, work, data);

@@ -52,19 +52,24 @@ auto kernel_vector_bytes(long /* longest_query */, long /* threads */) noexcept 
 }
 
 
-auto search7_dispatch(BYTE * * const q_start,
-                      BYTE const gap_open_penalty,
-                      BYTE const gap_extend_penalty,
+auto search7_dispatch(KernelQuery<BYTE> const & query,
                       ScoreMatrices const & matrices,
-                      BYTE * const dprofile,
-                      BYTE * const hearray,
+                      KernelBuffers<BYTE> const & buffers,
                       blastdb::SequenceReader & dbt,
-                      long const sequences,
-                      long const * const seqnos,
-                      long * const scores,
-                      long const qlen,
+                      KernelBatch const & batch,
                       std::size_t const kernel_bytes) -> void
 {
+  // the parameters of the kernels, one by one
+  auto * * const q_start = query.profile;
+  BYTE const gap_open_penalty = query.gap_open;
+  BYTE const gap_extend_penalty = query.gap_extend;
+  long const qlen = query.length;
+  auto * const dprofile = buffers.dprofile;
+  auto * const hearray = buffers.hearray;
+  auto const sequences = static_cast<long>(batch.seqnos.size());
+  auto const * const seqnos = batch.seqnos.data();
+  auto * const scores = batch.scores.data();
+
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
   search7_neon(q_start, gap_open_penalty, gap_extend_penalty,
@@ -73,20 +78,25 @@ auto search7_dispatch(BYTE * * const q_start,
 }
 
 
-auto search16_dispatch(WORD * * const q_start,
-                       WORD const gap_open_penalty,
-                       WORD const gap_extend_penalty,
+auto search16_dispatch(KernelQuery<WORD> const & query,
                        ScoreMatrices const & matrices,
-                       WORD * const dprofile,
-                       WORD * const hearray,
+                       KernelBuffers<WORD> const & buffers,
                        blastdb::SequenceReader & dbt,
-                       long const sequences,
-                       long const * const seqnos,
-                       long * const scores,
-                       long * const bestpos,
-                       int const qlen,
+                       KernelBatch const & batch,
                        std::size_t const kernel_bytes) -> void
 {
+  // the parameters of the kernels, one by one
+  auto * * const q_start = query.profile;
+  WORD const gap_open_penalty = query.gap_open;
+  WORD const gap_extend_penalty = query.gap_extend;
+  auto const qlen = static_cast<int>(query.length);
+  auto * const dprofile = buffers.dprofile;
+  auto * const hearray = buffers.hearray;
+  auto const sequences = static_cast<long>(batch.seqnos.size());
+  auto const * const seqnos = batch.seqnos.data();
+  auto * const scores = batch.scores.data();
+  auto * const bestpos = batch.bestpos.data();
+
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
   search16(q_start, gap_open_penalty, gap_extend_penalty, matrix_16(matrices),
@@ -94,21 +104,26 @@ auto search16_dispatch(WORD * * const q_start,
 }
 
 
-auto search16s_dispatch(WORD * * const q_start,
-                        WORD const gap_open_penalty,
-                        WORD const gap_extend_penalty,
+auto search16s_dispatch(KernelQuery<WORD> const & query,
                         ScoreMatrices const & matrices,
-                        WORD * const dprofile,
-                        WORD * const hearray,
+                        KernelBuffers<WORD> const & buffers,
                         blastdb::SequenceReaderPtr const * const dbta,
-                        long const sequences,
-                        long const * const seqnos,
-                        long * const scores,
-                        long * const bestpos,
-                        long * const bestq,
-                        int const qlen,
+                        KernelBatch const & batch,
                         std::size_t const kernel_bytes) -> void
 {
+  // the parameters of the kernels, one by one
+  auto * * const q_start = query.profile;
+  WORD const gap_open_penalty = query.gap_open;
+  WORD const gap_extend_penalty = query.gap_extend;
+  auto const qlen = static_cast<int>(query.length);
+  auto * const dprofile = buffers.dprofile;
+  auto * const hearray = buffers.hearray;
+  auto const sequences = static_cast<long>(batch.seqnos.size());
+  auto const * const seqnos = batch.seqnos.data();
+  auto * const scores = batch.scores.data();
+  auto * const bestpos = batch.bestpos.data();
+  auto * const bestq = batch.bestq.data();
+
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
   search16s(q_start, gap_open_penalty, gap_extend_penalty, matrix_16(matrices),
