@@ -757,6 +757,4 @@ using Int4 = std::int32_t;
 using Int8 = std::int64_t;
 using Nlm_FloatHi = double;
 
-#include "blastkar_partial.h"
-
 #endif  // SWIPE_H

@@ -26,8 +26,9 @@
 #ifndef SWIPE_HITS_XML_PRINT_H
 #define SWIPE_HITS_XML_PRINT_H
 
-#include "swipe.h"  // View
+#include "view.h"  // View
 #include <cstddef>  // std::size_t
+#include <cstdio>  // std::FILE
 #include <limits>
 
 namespace hits {
