@@ -229,9 +229,10 @@ ifeq ($(ARCH),aarch64)
   ARCH_OBJS += arch/generic/cpu_features.o
 endif
 
-BLASTDB_OBJS = blastdb/alias.o blastdb/file.o blastdb/volume.o
+# the reader of the BLAST databases (blastdb/)
+BLASTDB_OBJS = blastdb/alias.o blastdb/database.o blastdb/file.o blastdb/volume.o
 
-OBJS = options.o search_threads.o align_threads.o database.o asnparse.o align.o matrices.o \
+OBJS = options.o search_threads.o align_threads.o asnparse.o align.o matrices.o \
 	stats.o blastkar_partial.o hits.o query.o taxid_filter.o \
 	$(BLASTDB_OBJS) $(KERNEL_OBJS) $(ARCH_OBJS)
 

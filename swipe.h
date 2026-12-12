@@ -335,7 +335,7 @@ struct SearchRun
 namespace blastdb {
 
 // what a thread needs to read the sequences of the database
-// (database.cc: its window over the sequence file, and the buffers of
+// (blastdb/database.cc: its window over the sequence file, and the buffers of
 // the sequences it decodes, one per channel of the kernels), owned by
 // a SequenceReaderPtr
 struct SequenceReader;
@@ -348,7 +348,7 @@ struct SequenceReaderDelete
 using SequenceReaderPtr = std::unique_ptr<SequenceReader, SequenceReaderDelete>;
 
 // what a thread needs to read the headers of the database
-// (database.cc: its window over the header file, and its header
+// (blastdb/database.cc: its window over the header file, and its header
 // parser), owned by a HeaderReaderPtr
 struct HeaderReader;
 
@@ -520,7 +520,7 @@ auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, TaxidFil
 auto parse_getdeflinecount(asnparse_info & p, View<char> header,
                            long memb, TaxidFilter const & taxids) -> long;
 
-// the database (database.cc: its volumes, files and filters), owned
+// the database (blastdb/database.cc: its volumes, files and filters), owned
 // by a DatabasePtr from blastdb::open(); its files are closed by the
 // deleter
 struct Database;
