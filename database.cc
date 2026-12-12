@@ -27,15 +27,14 @@
 #include "print_view.h"  // as_c_string, fprint
 #include "blastdb/file.h"  // MemoryMap, ReadOnlyFile
 #include "blastdb/byte_load.h"  // load_uint32_be, load_uint64_be, load_uint64_host
-#include <algorithm>  // std::all_of, std::fill, std::find, std::max, std::min
+#include <algorithm>  // std::fill, std::find, std::max, std::min
 #include <array>
 #include <cassert>
-#include <cctype>  // std::isdigit, std::isspace
 #include <cerrno>  // errno, ERANGE
 #include <climits>  // CHAR_BIT
 #include <cstddef>  // std::ptrdiff_t, std::size_t
 #include <cstdint>  // std::int64_t, std::uint64_t
-#include <cstdlib>  // std::strtoll, std::strtoul
+#include <cstdlib>  // std::strtoll
 #include <cstring>  // std::memcpy, std::strspn
 #include <iterator>  // std::distance, std::next
 #include <memory>  // std::unique_ptr
@@ -875,122 +874,6 @@ auto Volume::set_mask(al_info_t const & alias, std::string const & mskfile) -> v
 }
 
 
-auto TaxidFilter::check(long taxid) const -> bool
-{
-
-  if (not bitmap_.empty())
-  {
-    long const byteno = taxid / CHAR_BIT;
-    long const bitno = taxid & (CHAR_BIT - 1);
-
-    if ((byteno >= 0) and (static_cast<std::size_t>(byteno) < bitmap_.size()))
-    {
-      return ((bitmap_[static_cast<std::size_t>(byteno)] >> bitno) & 1) != 0;
-    }
-    return false;
-  }
-  return true;
-}
-
-auto TaxidFilter::is_active() const -> bool
-{
-  return not bitmap_.empty();
-}
-
-// NCBI taxids are below 2^31; values above would also make the taxid
-// bitmap huge (KI-25)
-constexpr unsigned long max_taxid = (1UL << 31) - 1;
-constexpr std::size_t max_taxid_digits = 10;
-
-namespace {
-
-auto is_digit(char const symbol) -> bool
-{
-  return std::isdigit(static_cast<unsigned char>(symbol)) != 0;
-}
-
-// a taxid is a string of decimal digits, no larger than max_taxid;
-// anything else stops swipe with the line number (KI-25)
-auto parse_taxid(std::string const & token,
-                 char const * const filename,
-                 long const line_number) -> unsigned long
-{
-  auto const is_valid = (not token.empty()) and
-    (token.size() <= max_taxid_digits) and
-    std::all_of(token.cbegin(), token.cend(), is_digit) and
-    (std::strtoul(token.c_str(), nullptr, decimal_base) <= max_taxid);
-  if (not is_valid)
-  {
-    std::string const message = "Illegal taxid on line " +
-      std::to_string(line_number) + " of taxid file " + filename + ".";
-    fatal(message);
-  }
-  return std::strtoul(token.c_str(), nullptr, decimal_base);
-}
-
-}  // anonymous namespace
-
-auto TaxidFilter::add(unsigned long const taxid) -> void
-{
-  //    fprintf(stderr, "read taxid: %lu\n", taxid);
-
-  std::size_t const index = taxid / CHAR_BIT;
-  auto const bitno = static_cast<unsigned int>(taxid & (CHAR_BIT - 1));
-    
-  if (index >= bitmap_.size())
-  {
-    bitmap_.resize(index + 1, 0);  // new bytes zero-filled
-  }
-    
-  unsigned char const v = bitmap_[index];
-  bitmap_[index] = static_cast<unsigned char>(v | (1U << bitno));
-}
-
-auto TaxidFilter::read(char const * filename) -> void
-{
-  auto * const taxid_file = fopen(filename, "r");
-  if (taxid_file == nullptr)
-  {
-    fatal(std::string("Unable to open taxid file ") + filename + ".");
-  }
-
-  // room for the taxids below 524,288 (grown for larger ones)
-  constexpr std::size_t initial_bitmap_bytes = std::size_t{64} * 1024;
-  bitmap_.assign(initial_bitmap_bytes, 0);
-
-  /* taxids are separated by whitespace (usually one per line) */
-  long lines = 0;
-  long line_number = 1;
-  std::string token;
-  int symbol = 0;
-  while ((symbol = getc(taxid_file)) != EOF)
-  {
-    if (std::isspace(symbol) == 0)
-    {
-      token.push_back(static_cast<char>(symbol));
-      continue;
-    }
-    if (not token.empty())
-    {
-      add(parse_taxid(token, filename, line_number));
-      lines++;
-      token.clear();
-    }
-    if (symbol == '\n')
-    {
-      ++line_number;
-    }
-  }
-  if (not token.empty())
-  {
-    add(parse_taxid(token, filename, line_number));
-    lines++;
-  }
-
-  //  fprintf(out, "Read %ld taxid's.\n", lines);
-  static_cast<void>(lines);  // only read by the trace above
-  static_cast<void>(fclose(taxid_file));  // an input file
-}
 
 
 namespace {

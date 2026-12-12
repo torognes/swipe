@@ -232,7 +232,7 @@ endif
 BLASTDB_OBJS = blastdb/file.o
 
 OBJS = options.o search_threads.o align_threads.o database.o asnparse.o align.o matrices.o \
-	stats.o blastkar_partial.o hits.o query.o \
+	stats.o blastkar_partial.o hits.o query.o taxid_filter.o \
 	$(BLASTDB_OBJS) $(KERNEL_OBJS) $(ARCH_OBJS)
 
 # Header dependencies are generated alongside each object (*.d

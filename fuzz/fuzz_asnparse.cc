@@ -112,7 +112,7 @@ auto free_listed_blocks() -> void
 
 }  // namespace
 
-// TaxidFilter is defined in database.cc, not linked here: its members
+// TaxidFilter is defined in taxid_filter.cc, not linked here: its members
 // are defined by the harness. Every taxid passes (swipe without -x),
 // or one in two (with -x: read() makes the filter active)
 auto TaxidFilter::check(long const taxid) const -> bool
