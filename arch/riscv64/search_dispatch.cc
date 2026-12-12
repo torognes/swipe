@@ -103,36 +103,21 @@ auto search7_dispatch(KernelQuery<BYTE> const & query,
                       KernelBatch const & batch,
                       std::size_t const kernel_bytes) -> void
 {
-  // the parameters of the kernels, one by one
-  auto * * const q_start = query.profile;
-  BYTE const gap_open_penalty = query.gap_open;
-  BYTE const gap_extend_penalty = query.gap_extend;
-  long const qlen = query.length;
-  auto * const dprofile = buffers.dprofile;
-  auto * const hearray = buffers.hearray;
-  auto const sequences = static_cast<long>(batch.seqnos.size());
-  auto const * const seqnos = batch.seqnos.data();
-  auto * const scores = batch.scores.data();
-
 #ifdef __riscv_vector
   auto const * const transposed = reinterpret_cast<BYTE const *>(matrices.score_7t.data());
   if (kernel_bytes == vector_bytes_avx2)
   {
     assert(wide_vectors());
-    search7_rvv256(q_start, gap_open_penalty, gap_extend_penalty, transposed,
-                   dprofile, hearray, dbt, sequences, seqnos, scores, qlen);
+    search7_rvv256(query, transposed, buffers, dbt, batch);
     return;
   }
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
-  search7_rvv(q_start, gap_open_penalty, gap_extend_penalty, transposed,
-              dprofile, hearray, dbt, sequences, seqnos, scores, qlen);
+  search7_rvv(query, transposed, buffers, dbt, batch);
 #else
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
-  search7(q_start, gap_open_penalty, gap_extend_penalty,
-          reinterpret_cast<BYTE const *>(matrices.score_7.data()),
-          dprofile, hearray, dbt, sequences, seqnos, scores, qlen);
+  search7(query, reinterpret_cast<BYTE const *>(matrices.score_7.data()), buffers, dbt, batch);
 #endif
 }
 
@@ -144,31 +129,17 @@ auto search16_dispatch(KernelQuery<WORD> const & query,
                        KernelBatch const & batch,
                        std::size_t const kernel_bytes) -> void
 {
-  // the parameters of the kernels, one by one
-  auto * * const q_start = query.profile;
-  WORD const gap_open_penalty = query.gap_open;
-  WORD const gap_extend_penalty = query.gap_extend;
-  auto const qlen = static_cast<int>(query.length);
-  auto * const dprofile = buffers.dprofile;
-  auto * const hearray = buffers.hearray;
-  auto const sequences = static_cast<long>(batch.seqnos.size());
-  auto const * const seqnos = batch.seqnos.data();
-  auto * const scores = batch.scores.data();
-  auto * const bestpos = batch.bestpos.data();
-
 #ifdef __riscv_vector
   if (kernel_bytes == vector_bytes_avx2)
   {
     assert(wide_vectors());
-    search16_rvv256(q_start, gap_open_penalty, gap_extend_penalty, matrix_16(matrices),
-                    dprofile, hearray, dbt, sequences, seqnos, scores, bestpos, qlen);
+    search16_rvv256(query, matrix_16(matrices), buffers, dbt, batch);
     return;
   }
 #endif
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
-  search16(q_start, gap_open_penalty, gap_extend_penalty, matrix_16(matrices),
-           dprofile, hearray, dbt, sequences, seqnos, scores, bestpos, qlen);
+  search16(query, matrix_16(matrices), buffers, dbt, batch);
 }
 
 
@@ -179,30 +150,15 @@ auto search16s_dispatch(KernelQuery<WORD> const & query,
                         KernelBatch const & batch,
                         std::size_t const kernel_bytes) -> void
 {
-  // the parameters of the kernels, one by one
-  auto * * const q_start = query.profile;
-  WORD const gap_open_penalty = query.gap_open;
-  WORD const gap_extend_penalty = query.gap_extend;
-  auto const qlen = static_cast<int>(query.length);
-  auto * const dprofile = buffers.dprofile;
-  auto * const hearray = buffers.hearray;
-  auto const sequences = static_cast<long>(batch.seqnos.size());
-  auto const * const seqnos = batch.seqnos.data();
-  auto * const scores = batch.scores.data();
-  auto * const bestpos = batch.bestpos.data();
-  auto * const bestq = batch.bestq.data();
-
 #ifdef __riscv_vector
   if (kernel_bytes == vector_bytes_avx2)
   {
     assert(wide_vectors());
-    search16s_rvv256(q_start, gap_open_penalty, gap_extend_penalty, matrix_16(matrices),
-                     dprofile, hearray, dbta, sequences, seqnos, scores, bestpos, bestq, qlen);
+    search16s_rvv256(query, matrix_16(matrices), buffers, dbta, batch);
     return;
   }
 #endif
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
-  search16s(q_start, gap_open_penalty, gap_extend_penalty, matrix_16(matrices),
-            dprofile, hearray, dbta, sequences, seqnos, scores, bestpos, bestq, qlen);
+  search16s(query, matrix_16(matrices), buffers, dbta, batch);
 }

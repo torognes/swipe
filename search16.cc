@@ -45,19 +45,24 @@ constexpr short word_0x8000 = static_cast<short>(-32768);
 // (Ops_16::mask(), align_cells.h)
 constexpr WORD zero_score = 0x8000;
 
-auto search16(WORD * * q_start,
-	      WORD gap_open_penalty,
-	      WORD gap_extend_penalty,
-	      WORD const * score_matrix,
-	      WORD * dprofile,
-	      WORD * hearray,
-	      blastdb::SequenceReader & dbt,
-	      long sequences,
-	      long const * seqnos,
-	      long * scores,
-	      long * bestpos,
-	      int qlen) -> void
+auto search16(KernelQuery<WORD> const & query,
+              WORD const * score_matrix,
+              KernelBuffers<WORD> const & buffers,
+              blastdb::SequenceReader & dbt,
+              KernelBatch const & batch) -> void
 {
+  // the parameters, one by one
+  WORD * * const q_start = query.profile;
+  WORD const gap_open_penalty = query.gap_open;
+  WORD const gap_extend_penalty = query.gap_extend;
+  WORD * const dprofile = buffers.dprofile;
+  WORD * const hearray = buffers.hearray;
+  long const sequences = static_cast<long>(batch.seqnos.size());
+  long const * const seqnos = batch.seqnos.data();
+  long * const scores = batch.scores.data();
+  long * const bestpos = batch.bestpos.data();
+  int const qlen = static_cast<int>(query.length);
+
   auto * const hep = as_v128(hearray);
   auto const * const * const qp = reinterpret_cast<v128_t const * const *>(q_start);
   std::array<BYTE const *, CHANNELS> d_begin {{}};

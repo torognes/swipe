@@ -146,18 +146,23 @@ inline auto dprofile_fill7(BYTE * dprofile,
 
 }  // anonymous namespace
 
-auto search7(BYTE * * const q_start,
-	BYTE const gap_open_penalty,
-	BYTE const gap_extend_penalty,
-	BYTE const * const score_matrix,
-	BYTE * const dprofile,
-	BYTE * const hearray,
-	blastdb::SequenceReader & dbt,
-	long const sequences,
-	long const * const seqnos,
-	long * const scores,
-	long const qlen) -> void
+auto search7(KernelQuery<BYTE> const & query,
+             BYTE const * const score_matrix,
+             KernelBuffers<BYTE> const & buffers,
+             blastdb::SequenceReader & dbt,
+             KernelBatch const & batch) -> void
 {
+  // the parameters, one by one
+  BYTE * * const q_start = query.profile;
+  BYTE const gap_open_penalty = query.gap_open;
+  BYTE const gap_extend_penalty = query.gap_extend;
+  BYTE * const dprofile = buffers.dprofile;
+  BYTE * const hearray = buffers.hearray;
+  long const sequences = static_cast<long>(batch.seqnos.size());
+  long const * const seqnos = batch.seqnos.data();
+  long * const scores = batch.scores.data();
+  long const qlen = query.length;
+
   auto const build_profile = [](BYTE * const profile,
                                 BYTE const * const matrix,
                                 BYTE const * const dseq) -> void

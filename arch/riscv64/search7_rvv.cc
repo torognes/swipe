@@ -158,18 +158,23 @@ inline auto dprofile_build7(BYTE * const dprofile,
 
 }  // anonymous namespace
 
-auto search7_rvv(BYTE * * const q_start,
-                 BYTE const gap_open_penalty,
-                 BYTE const gap_extend_penalty,
+auto search7_rvv(KernelQuery<BYTE> const & query,
                  BYTE const * const score_matrix,
-                 BYTE * const dprofile,
-                 BYTE * const hearray,
+                 KernelBuffers<BYTE> const & buffers,
                  blastdb::SequenceReader & dbt,
-                 long const sequences,
-                 long const * const seqnos,
-                 long * const scores,
-                 long const qlen) -> void
+                 KernelBatch const & batch) -> void
 {
+  // the parameters, one by one
+  BYTE * * const q_start = query.profile;
+  BYTE const gap_open_penalty = query.gap_open;
+  BYTE const gap_extend_penalty = query.gap_extend;
+  BYTE * const dprofile = buffers.dprofile;
+  BYTE * const hearray = buffers.hearray;
+  long const sequences = static_cast<long>(batch.seqnos.size());
+  long const * const seqnos = batch.seqnos.data();
+  long * const scores = batch.scores.data();
+  long const qlen = query.length;
+
   auto const build_profile = [](BYTE * const profile,
                                 BYTE const * const matrix,
                                 BYTE const * const dseq) -> void
@@ -186,18 +191,23 @@ auto search7_rvv(BYTE * * const q_start,
 // The 32-channel version, when VLEN >= 256 (arch/riscv64/search_dispatch.cc):
 // the search loop of search7_avx2() (arch/x86_64/AVX2/search7_avx2.cc),
 // the vectors stored in 32-byte buffers between the calls of the cells
-auto search7_rvv256(BYTE * * const q_start,
-                    BYTE const gap_open_penalty,
-                    BYTE const gap_extend_penalty,
+auto search7_rvv256(KernelQuery<BYTE> const & query,
                     BYTE const * const score_matrix,
-                    BYTE * const dprofile,
-                    BYTE * const hearray,
+                    KernelBuffers<BYTE> const & buffers,
                     blastdb::SequenceReader & dbt,
-                    long const sequences,
-                    long const * const seqnos,
-                    long * const scores,
-                    long const qlen) -> void
+                    KernelBatch const & batch) -> void
 {
+  // the parameters, one by one
+  BYTE * * const q_start = query.profile;
+  BYTE const gap_open_penalty = query.gap_open;
+  BYTE const gap_extend_penalty = query.gap_extend;
+  BYTE * const dprofile = buffers.dprofile;
+  BYTE * const hearray = buffers.hearray;
+  long const sequences = static_cast<long>(batch.seqnos.size());
+  long const * const seqnos = batch.seqnos.data();
+  long * const scores = batch.scores.data();
+  long const qlen = query.length;
+
   constexpr std::size_t channels = channels_7_avx2;
   static_assert(channels == v256_bytes, "one byte lane per channel");
   static_assert(channels == 2 * channels_7_sse, "two 16-channel blocks");
