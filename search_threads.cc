@@ -25,7 +25,12 @@
 
 #include "search_data.h"
 #include "arch/search_dispatch.h"  // kernel_vector_bytes, search7_dispatch, search16_dispatch
+#include "swipe.h"  // Parameters, Query, Database, QueryResults, ScoreMatrices, blastdb, fullsw
+#include "symbol_type.h"  // SymbolType, query_is_nucleotide, query_is_translated, database_is_translated
+#include "span.h"  // make_span
+#include "view.h"  // View, make_view
 #include <algorithm>  // std::copy_n, std::max, std::max_element, std::min, std::transform
+#include <array>
 #include <cassert>
 #include <cmath>  // std::floor, std::sqrt
 #include <cstddef>  // std::ptrdiff_t, std::size_t

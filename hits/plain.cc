@@ -26,10 +26,16 @@
 #include "hits/formats.h"
 #include "swipe.h"
 #include "hits/alignment.h"  // aligned_hit, count_align, show_align
+#include "hits/hit_list.h"  // hit_entry, bit_score_of, expect_value_of
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
+#include "symbol_type.h"  // SymbolType, database_is_translated
+#include "view.h"  // make_view
 #include <array>
 #include <cassert>
+#include <climits>  // LONG_MAX
+#include <cmath>  // floor
 #include <cstddef>  // std::size_t
+#include <cstdio>  // std::FILE, fprintf, snprintf
 #include <iterator>  // std::next
 
 namespace hits {
