@@ -27,13 +27,13 @@
 #define SWIPE_BLASTDB_FILE_H
 
 #include "fatal_allocator.h"  // Buffer
-#include <cstdio>  // std::FILE
+#include <fstream>  // std::ifstream
 #include <string>
 
 namespace blastdb {
 
 // the length of a file in bytes, or -1 when it cannot be opened
-// (std::fopen, std::fseek and std::ftell: portable C++11)
+// (std::ifstream: portable C++11, 64-bit lengths)
 auto file_size(std::string const & name) -> long;
 
 // a region of a file, read into memory (portable C++11; it replaces
@@ -48,10 +48,7 @@ public:
   FileRegion(FileRegion &&) = delete;
   auto operator=(FileRegion const &) -> FileRegion & = delete;
   auto operator=(FileRegion &&) -> FileRegion & = delete;
-  ~FileRegion()
-  {
-    close();
-  }
+  ~FileRegion() = default;
 
   // read length bytes of the file name from offset; false when the file
   // cannot be opened or read (the previous region is lost)
@@ -74,8 +71,12 @@ public:
   }
 
 private:
-  std::FILE * file_ = nullptr;
+  std::ifstream file_;  // binary; not movable before GCC 5: reopened in place
   std::string name_;  // the file open
+  // the position of the stream after the last read: a read that
+  // starts there needs no seekg(), which would discard the buffer of
+  // the stream (a system call per read when reading in order, -N)
+  long position_ = -1;
   Buffer<char> buffer_;
   long length_ = 0;
 };
