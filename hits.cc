@@ -1983,7 +1983,7 @@ auto hits_show_xml(Parameters const & parameters,
     HeaderLayout layout;
     layout.show_gis = parameters.show_gis;
     layout.escaping = Escaping::xml;
-    blastdb::showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
+    blastdb::showheader(out, t, make_view(hit_entry(hit_list, i).header_address), layout);
     fprint(out, "</name>\n");
     fprint(out, "      <len>");
     fprint_integer(out, dlen);
@@ -2425,7 +2425,7 @@ auto hits_show_tsv(Parameters const & parameters,
     HeaderLayout layout;
     layout.show_gis = GiNumbers::shown;
     layout.text = DeflineText::identifier;
-    blastdb::showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
+    blastdb::showheader(out, t, make_view(hit_entry(hit_list, i).header_address), layout);
     
     
     auto const hit = aligned_hit(parameters, scores, results, i);
@@ -2493,7 +2493,7 @@ auto hits_show_plain(Parameters const & parameters,
 	layout.show_gis = parameters.show_gis;
 	layout.maxlen = headerlen;
 	layout.linelen = headerlen;
-	blastdb::showheader(t, 
+	blastdb::showheader(out, t, 
 		      make_view(hit.header_address), layout);
 
 	auto const score = hit.score;
@@ -2554,7 +2554,7 @@ auto hits_show_plain(Parameters const & parameters,
 	layout.indent = alignment_header_indent;
 	layout.linelen = alignment_header_width;
 	layout.maxdeflines = LONG_MAX;
-	blastdb::showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
+	blastdb::showheader(out, t, make_view(hit_entry(hit_list, i).header_address), layout);
 	if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
 	{
 	  fprint(out, "          Length = ");

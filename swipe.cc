@@ -253,7 +253,7 @@ auto main(int argc, char**argv) -> int
     long const seqcount = blastdb::summary(*database).seqcount;
     for (long i = 0; i < seqcount; i++)
     {
-      blastdb::show_fasta(t, i, {0, 0}, parameters.dump);
+      blastdb::show_fasta(out, t, i, {0, 0}, parameters.dump);
     }
   }
   else

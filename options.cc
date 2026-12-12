@@ -114,7 +114,7 @@ auto args_show(std::FILE * const out, Parameters const & parameters,
       fprint_integer(out, qlen);
       fprint(out, " residues\n");
 
-      query_show(query);
+      query_show(out, query);
 
       if (parameters.symtype == SymbolType::blastn)
       {

@@ -389,7 +389,7 @@ using QueryReaderPtr = std::unique_ptr<QueryReader, QueryReaderDelete>;
 auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands,
                 long query_gencode) -> QueryReaderPtr;
 auto query_read(QueryReader & reader, Query & query) -> bool;
-auto query_show(Query const & query) -> void;
+auto query_show(std::FILE * out, Query const & query) -> void;
 
 // the reverse complement of a nucleotide sequence, NUL-terminated, into
 // complement (at least sequence.size() + 1 bytes)
@@ -509,8 +509,8 @@ private:
   Buffer<unsigned char> bitmap_;  // one bit per taxid (-x); empty: no filter
 };
 
-auto parse_header(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids,
-		  HeaderLayout const & layout) -> void;
+auto parse_header(std::FILE * out, asnparse_info & p, View<char> header, long memb,
+		  TaxidFilter const & taxids, HeaderLayout const & layout) -> void;
 
 // the deflines of a header that pass the membership and taxid filters
 auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids, GiNumbers show_gis) -> std::vector<std::string>;
@@ -542,10 +542,10 @@ auto make_reader(Database const & database) -> Reader;
 auto parse_header(HeaderReader & t, View<char> header,
                   GiNumbers show_gis) -> std::vector<std::string>;
 
-auto showheader(HeaderReader & t, View<char> header,
+auto showheader(std::FILE * out, HeaderReader & t, View<char> header,
                 HeaderLayout const & layout) -> void;
 
-auto show_fasta(Reader & t, long seqno,
+auto show_fasta(std::FILE * out, Reader & t, long seqno,
                 StrandFrame where, DumpMode mode) -> void;
 
 auto check_inclusion(HeaderReader & t, long seqno) -> bool;
