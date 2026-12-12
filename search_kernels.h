@@ -24,11 +24,14 @@
 */
 
 // The SIMD search kernels (search7.cc, search16.cc, search16s.cc, and
-// their x86-64 variants: search7_ssse3, compiled from search7.cc with
-// -mssse3, and the AVX2 kernels of search7_avx2.cc and
-// search16_avx2.cc). Only the kernel dispatch (arch/*/search_dispatch.cc)
-// calls them: the other files call the dispatch functions of
-// arch/search_dispatch.h.
+// their variants: x86-64 search7_ssse3 (arch/x86_64/SSSE3/, compiled
+// with -mssse3) and the AVX2 kernels (arch/x86_64/AVX2/), aarch64
+// search7_neon (arch/aarch64/), riscv64 search7_rvv, search7_rvv256 and
+// search16(s)_rvv256 (arch/riscv64/)). Each takes the query, its work
+// buffers and the batch of database entries as three groups
+// (KernelQuery, KernelBuffers, KernelBatch below). Only the kernel
+// dispatch (arch/*/search_dispatch.cc) calls them: the other files
+// call the dispatch functions of arch/search_dispatch.h.
 // [moved from swipe.h]
 
 #ifndef SWIPE_SEARCH_KERNELS_H

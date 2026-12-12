@@ -37,7 +37,8 @@
 #include <vector>
 
 
-// a 16-byte aligned block, or fatal() when out of memory (swipe.cc)
+// a block aligned on the widest SIMD vector (vector_bytes_avx2: 32
+// bytes), or fatal() when out of memory (swipe.cc)
 auto xmalloc(std::size_t size) -> void *;
 
 
@@ -46,11 +47,11 @@ auto xmalloc(std::size_t size) -> void *;
    fatal() (a clean message, then exit) and never returns null, so an exhausted
    allocation ends the program exactly as the raw buffers always did, instead
    of throwing std::bad_alloc -- which, under -fno-exceptions, would
-   std::terminate. swipe's xmalloc also aligns every block on 16 bytes, as the
-   SIMD buffers need. Stateless: any two instances compare equal, so a
-   container may move or swap its storage freely. C++11 std::allocator_traits
-   synthesises the rest of the allocator interface (rebind, construct,
-   max_size, ...). */
+   std::terminate. swipe's xmalloc also aligns every block on the widest SIMD
+   vector (32 bytes), as the SIMD buffers need. Stateless: any two instances
+   compare equal, so a container may move or swap its storage freely. C++11
+   std::allocator_traits synthesises the rest of the allocator interface
+   (rebind, construct, max_size, ...). */
 template <class Element>
 struct FatalAllocator
 {
@@ -105,8 +106,8 @@ auto operator!=(FatalAllocator<Left> const & /*lhs*/, FatalAllocator<Right> cons
   return false;
 }
 
-// a std::vector whose storage comes from xmalloc (16-byte aligned; out of
-// memory: fatal)
+// a std::vector whose storage comes from xmalloc (aligned on the widest
+// SIMD vector; out of memory: fatal)
 template <class Element>
 using Buffer = std::vector<Element, FatalAllocator<Element>>;
 

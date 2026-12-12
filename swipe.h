@@ -631,8 +631,9 @@ auto getheader(HeaderReader const & t, long seqno) -> View<char>;
 
 }  // namespace blastdb
 
-// the results of the search of a query (hits.cc): its best hits and
-// their statistics, owned by work() through a QueryResultsPtr
+// the results of the search of a query (hits.cc, defined in
+// hits/hit_list.h): its best hits and their statistics, owned by work()
+// through a QueryResultsPtr
 struct QueryResults;
 
 struct QueryResultsDelete
