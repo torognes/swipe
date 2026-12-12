@@ -120,7 +120,7 @@ auto clock_stop(std::FILE * const out, Parameters const & parameters,
   
   double speed = (static_cast<double>(summary.masked_symcount));
 
-  if (parameters.symtype == SymbolType::blastn)
+  if ((parameters.symtype == SymbolType::blastn) || (parameters.symtype == SymbolType::blastx))
   {
     speed *= static_cast<double>(query.nt[0].len);
     if (parameters.querystrands == QueryStrands::both)
@@ -132,14 +132,6 @@ auto clock_stop(std::FILE * const out, Parameters const & parameters,
   {
     /* sound queries are stored as amino acid queries (KI-33) */
     speed *= static_cast<double>(query.aa[0].len);
-  }
-  else if (parameters.symtype == SymbolType::blastx)
-  {
-    speed *= static_cast<double>(query.nt[0].len);
-    if (parameters.querystrands == QueryStrands::both)
-    {
-      speed *= 2;
-    }
   }
   else if (parameters.symtype == SymbolType::tblastn)
   {
