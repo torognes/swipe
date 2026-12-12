@@ -317,6 +317,7 @@ auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters
   fprint_integer(out, parameters.alignments);
   fprint(out, "</alignmentLimit>\n");
   fprint(out, "\t\t\t\t<subalignmentLimit>");
+  // one alignment per hit, whatever -K (ignored)
   fprint_integer(out, static_cast<long>(1));
   fprint(out, "</subalignmentLimit>\n");
   fprint(out, "\t\t\t</displayLimits>\n");

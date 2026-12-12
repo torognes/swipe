@@ -126,6 +126,8 @@ constexpr double default_minexpect = 0.0;
 constexpr QueryStrands default_querystrands = QueryStrands::both;
 constexpr long default_query_gencode = 1;
 constexpr long default_db_gencode = 1;
+// -K (--subalignments): accepted for compatibility with BLAST, and
+// ignored (README, man page): swipe reports one alignment per hit
 constexpr long default_subalignments = 1;
 // the database dump (-N): none, or each sequence with its deflines on
 // one header line (joined) or with one record per defline (split)
@@ -165,7 +167,7 @@ struct Parameters
   TaxidInfo show_taxid = default_show_taxid;
   long query_gencode = default_query_gencode;
   long db_gencode = default_db_gencode;
-  long subalignments = default_subalignments;
+  long subalignments = default_subalignments;  // -K: parsed, never used (ignored)
   DumpMode dump = default_dump;
   std::int64_t effdbsize = default_effdbsize;
 };
