@@ -56,18 +56,18 @@ constexpr double ln_2 = 0.693147180559945309417;
 namespace {
 
 // the parameters of a lookup, if found: 1 (statistics available), or 0
-auto take_statistics(Statistics & statistics, StatisticsLookup const & lookup) -> long
+auto take_statistics(Statistics & statistics, StatisticsLookup const & lookup) -> bool
 {
   if (not lookup.found)
   {
-    return 0;
+    return false;
   }
   statistics.lambda = lookup.values.lambda;
   statistics.K = lookup.values.K;
   statistics.H = lookup.values.H;
   statistics.alpha = lookup.values.alpha;
   statistics.beta = lookup.values.beta;
-  return 1;
+  return true;
 }
 
 // the most hits of a database sequence: one per searched pair of a
@@ -286,7 +286,7 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
   long const maxscore = parameters.maxscore;
   double const min_expect = parameters.minexpect;
   double const max_expect = parameters.expect;
-  auto const show_nostats = static_cast<int>(parameters.view == OutputFormat::plain);
+  auto const show_nostats = (parameters.view == OutputFormat::plain);
 
   hit_list.descriptions = descriptions;
   hit_list.alignments = max_alignments;
@@ -318,13 +318,13 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
 
   //fprintf(out, "matrix=%s, go=%ld, ge=%ld\n", matrixname, gapopen, gapextend);
 
-  statistics.available = 0;
+  statistics.available = false;
 
   if (parameters.symtype == SymbolType::blastn)
   {
     statistics.available = take_statistics(statistics, stats_getparams_nt({parameters.matchscore, parameters.mismatchscore},
                                                                           {parameters.gapopen, parameters.gapextend}));
-    if (statistics.available != 0)
+    if (statistics.available)
     {
 
       /*
@@ -377,7 +377,7 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
                                                                          {parameters.gapopen, parameters.gapextend}));
     }
 
-    if (statistics.available != 0)
+    if (statistics.available)
     {
       
       statistics.logK = log(statistics.K);
@@ -449,7 +449,7 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
   hit_list.score_threshold = minscore;
   hit_list.upper_score_threshold = maxscore;
   
-  if (statistics.available != 0)
+  if (statistics.available)
   {
     auto const minscore_expect = threshold_to_long(ceil(- log(max_expect / statistics.Kmn) / statistics.lambda));
     if (minscore_expect > minscore)
@@ -468,7 +468,7 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
   }
   else
   {
-    if (show_nostats != 0)
+    if (show_nostats)
     {
       fprint(out, "Statistical parameters are not available for the scoring system specified.\nBit scores and E-values will not be computed.\n\n");
     }
