@@ -25,6 +25,7 @@
 
 #include "swipe.h"
 #include "arch/cpu_features.h"  // cpu_features_show
+#include "ignore_case.h"  // equal_ignoring_case
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
 #include <algorithm>  // std::find_if
 #include <array>
@@ -450,7 +451,7 @@ auto parse_options(int argc, char * const * argv) -> ParsedOptions
 	  
 	case 'C':
 	  /* composition-based adjustments */
-	  if ((strcasecmp(optarg, "F") != 0) && (strcmp(optarg, "0") != 0))
+	  if ((not equal_ignoring_case(optarg, "F")) && (strcmp(optarg, "0") != 0))
 	  {
 	    fatal("Composition-based score adjustments not supported.");
 	  }
@@ -479,7 +480,7 @@ auto parse_options(int argc, char * const * argv) -> ParsedOptions
 	  
 	case 'F':
 	  /* filter */
-	  if ((strlen(optarg) != 0) && (strcasecmp(optarg, "F") != 0))
+	  if ((strlen(optarg) != 0) && (not equal_ignoring_case(optarg, "F")))
 	  {
 	    fatal("Query sequence filtering not supported.");
 	  }

@@ -24,6 +24,7 @@
 */
 
 #include "swipe.h"
+#include "ignore_case.h"  // equal_ignoring_case
 #include <algorithm>  // std::find_if, std::min, std::max, std::minmax_element
 #include <array>
 #include <cassert>
@@ -544,7 +545,7 @@ auto builtin_matrix(char const * const name) -> char const *
   }};
   auto const found = std::find_if(builtins.begin(), builtins.end(),
                                   [name](BuiltinMatrix const & matrix) -> bool {
-                                    return strcasecmp(name, matrix.name) == 0;
+                                    return equal_ignoring_case(name, matrix.name);
                                   });
   return (found == builtins.end()) ? nullptr : found->text;
 }
