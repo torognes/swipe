@@ -594,7 +594,7 @@ auto hits_keep_best(Parameters const & parameters, QueryResults & results) -> vo
     }
     ++kept;
   }
-  hit_list.count = static_cast<int>(kept);
+  hit_list.count = kept;
 
   // the hits left out score at most the last hit of the list: they
   // have one of the best scores if the list holds fewer than N
