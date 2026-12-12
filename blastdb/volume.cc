@@ -39,7 +39,7 @@ using blastdb::field_alignment;
 
 // the padding bytes that follow a field ending at offset, up to the
 // next multiple of alignment
-constexpr auto padding_after(long const offset, long const alignment) -> long
+constexpr auto padding_after(std::int64_t const offset, long const alignment) -> std::int64_t
 {
   return (alignment - (offset % alignment)) % alignment;
 }
@@ -110,7 +110,7 @@ auto blastdb::Volume::open_files(SymbolType const symbol_type, char const * cons
       name_psq += ".nsq";
     }
 
-  long const len_xin = file_size(name_pin);
+  auto const len_xin = file_size(name_pin);
   if (len_xin < 0)
   {
     fatal(std::string("Unable to open file ") + name_pin + ".");
@@ -142,7 +142,7 @@ auto blastdb::Volume::open_files(SymbolType const symbol_type, char const * cons
 /* the index file must hold its header and its offset tables, and
    the offsets must stay within the header and sequence files: a
    truncated or corrupted file was read beyond its end (KI-23) */
-auto blastdb::Volume::check_index_room(char const * const position, long const size) const -> void
+auto blastdb::Volume::check_index_room(char const * const position, std::int64_t const size) const -> void
 {
   auto const * const xin_end = std::next(xin_region.data(), xin_region.size());
   if ((size < 0) or (std::distance(position, xin_end) < size))
@@ -181,14 +181,14 @@ auto blastdb::Volume::read_index_header() -> void
     check_index_room(p, 2 * uint32_bytes);  // volume number, title length
     static_cast<void>(next_uint32());  // volume number
   }
-  long const titlelen = next_uint32();
+  std::int64_t const titlelen = next_uint32();
   check_index_room(p, titlelen + uint32_bytes);
   // up to the first NUL, as strncpy() did
   title_.assign(p, std::find(p, std::next(p, titlelen), '\0'));
   p = std::next(p, titlelen);
   if (version_ == db_version_5)
   {
-    long const lmdb_name_length = next_uint32();
+    std::int64_t const lmdb_name_length = next_uint32();
     check_index_room(p, lmdb_name_length + uint32_bytes);
     p = std::next(p, lmdb_name_length);  // LMDB file name
   }
@@ -204,8 +204,8 @@ auto blastdb::Volume::read_index_header() -> void
   p = std::next(p, uint64_bytes);
   longest_ = next_uint32();
   offset_xhr = p - xin_region.data();
-  offset_xsq = offset_xhr + (uint32_bytes * (seqcount_ + 1));
-  offset_amb = offset_xsq + (uint32_bytes * (seqcount_ + 1));
+  offset_xsq = offset_xhr + (std::int64_t{uint32_bytes} * (seqcount_ + 1));
+  offset_amb = offset_xsq + (std::int64_t{uint32_bytes} * (seqcount_ + 1));
 }
 
 auto blastdb::Volume::check_offset_tables(SymbolType const symbol_type) const -> void
@@ -213,11 +213,11 @@ auto blastdb::Volume::check_offset_tables(SymbolType const symbol_type) const ->
   /* offset tables: seqcount + 1 header and sequence offsets, and, for
      nucleotides, seqcount + 1 ambiguity offsets */
   bool const is_nucleotide = (symbol_type != SymbolType::blastp) and (symbol_type != SymbolType::blastx) and (symbol_type != SymbolType::sound);
-  long const tables_end = (is_nucleotide ? offset_amb : offset_xsq) +
-    (uint32_bytes * (seqcount_ + 1));
+  auto const tables_end = (is_nucleotide ? offset_amb : offset_xsq) +
+    (std::int64_t{uint32_bytes} * (seqcount_ + 1));
   check_index_room(xin_region.data(), tables_end);
 
-  auto const offset_at = [this](long const table, long const seqno) -> long
+  auto const offset_at = [this](std::int64_t const table, long const seqno) -> std::int64_t
     {
       return offset_entry(table, seqno);
     };
@@ -263,7 +263,7 @@ auto blastdb::Volume::open_mask() -> void
   //  fprintf(stderr, "Opening msk file: %s\n", masked_mskfile);
   //  fprintf(stderr, "Maxoid: %ld\n", masked_maxoid);
 
-  long const len_msk = file_size(masked_mskfile);
+  auto const len_msk = file_size(masked_mskfile);
   if (len_msk < 0)
   {
     fatal(std::string("Unable to open msk file ") + masked_mskfile + ".");

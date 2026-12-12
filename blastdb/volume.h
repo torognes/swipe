@@ -64,13 +64,13 @@ public:
   auto close() -> void;
   // the offset in its file of the entry of sequence s (s = seqcount:
   // the end of the last entry)
-  auto entry_start(MappedFile file, long s) const -> long
+  auto entry_start(MappedFile file, long s) const -> std::int64_t
   {
     return offset_entry((file == MappedFile::sequences) ? offset_xsq : offset_xhr, s);
   }
   // the offset in the sequence file of the ambiguity table of sequence
   // s (nucleotides: the end of its packed nucleotides)
-  auto ambiguity_start(long const s) const -> long
+  auto ambiguity_start(long const s) const -> std::int64_t
   {
     return offset_entry(offset_amb, s);
   }
@@ -114,14 +114,14 @@ private:
 
   // an entry of an offset table of the index file (at byte table of the
   // file: seqcount + 1 big-endian 32-bit offsets)
-  auto offset_entry(long table, long index) const -> long;
+  auto offset_entry(std::int64_t table, long index) const -> std::int64_t;
   // open() in steps: the three files (the index mapped), the index
   // header, the offset tables (checked: KI-23)
   auto open_files(SymbolType symbol_type, char const * basename) -> void;
   auto read_index_header() -> void;
   auto check_offset_tables(SymbolType symbol_type) const -> void;
   // fatal error unless the index file holds size bytes from position
-  auto check_index_room(char const * position, long size) const -> void;
+  auto check_index_room(char const * position, std::int64_t size) const -> void;
 
   long masked_maxoid = 0;
   long masked_memb_bit = 0;
@@ -129,12 +129,12 @@ private:
 
   //
 
-  long offset_xhr = 0;
-  long offset_xsq = 0;
-  long offset_amb = 0;
+  std::int64_t offset_xhr = 0;
+  std::int64_t offset_xsq = 0;
+  std::int64_t offset_amb = 0;
 
-  long len_xsq = 0;
-  long len_xhr = 0;
+  std::int64_t len_xsq = 0;
+  std::int64_t len_xhr = 0;
   std::string name_xsq;  // for the error messages of blastdb::getsequence()
   std::string name_xin;  // for the error messages of open()
   std::string name_xhr;
@@ -230,9 +230,9 @@ private:
 
 // inline: called for every database sequence (entry_start(), and the
 // mask of check_inclusion())
-inline auto Volume::offset_entry(long const table, long const index) const -> long
+inline auto Volume::offset_entry(std::int64_t const table, long const index) const -> std::int64_t
 {
-  return load_uint32_be(std::next(xin_region.data(), table + (uint32_bytes * index)));
+  return load_uint32_be(std::next(xin_region.data(), table + (std::int64_t{uint32_bytes} * index)));
 }
 
 inline auto Volume::is_member(long const s) const -> bool

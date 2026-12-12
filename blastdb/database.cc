@@ -32,7 +32,7 @@
 #include <array>
 #include <cassert>
 #include <cstddef>  // std::size_t
-#include <cstdint>  // std::uint64_t
+#include <cstdint>  // std::int64_t, std::uint64_t
 #include <cstring>  // std::memcpy
 #include <iterator>  // std::next
 #include <memory>  // std::unique_ptr
@@ -118,7 +118,7 @@ public:
   }
 
   // the bytes begin to end (offsets in the file) of the window
-  auto bytes(long const begin, long const end) const -> View<char>
+  auto bytes(std::int64_t const begin, std::int64_t const end) const -> View<char>
   {
     assert(begin >= offset_);
     assert(begin <= end);
@@ -129,7 +129,7 @@ public:
 
 private:
   FileRegion region_;  // the bytes of the window, read from the file
-  long offset_ = 0;  // offset in file of the region
+  std::int64_t offset_ = 0;  // offset in file of the region
   // the database sequences whose entries the region holds (none
   // before the first map: last < first)
   long first_ = 0;
@@ -387,8 +387,8 @@ auto FileWindow::map(Database const & database, MappedFile const file,
 
   // find new map area
   
-  long const offset = v1->entry_start(file, s1);
-  long const length = v1->entry_start(file, s2 + 1) - offset;
+  auto const offset = v1->entry_start(file, s1);
+  auto const length = v1->entry_start(file, s2 + 1) - offset;
   
   // read it
   
@@ -442,8 +442,8 @@ auto blastdb::getsequence_ntlength(SequenceReader const & t, long const seqno) -
   long s = 0;
   auto const & v = t.database.volumes.find(seqno, s);
 
-  long const offset1 = v.entry_start(MappedFile::sequences, s);
-  long const offset3 = v.ambiguity_start(s);
+  auto const offset1 = v.entry_start(MappedFile::sequences, s);
+  auto const offset3 = v.ambiguity_start(s);
   auto const packed = t.map_seq.bytes(offset1, offset3);
   return packed_nt_length(packed.data(), static_cast<long>(packed.size()));
 }
@@ -553,22 +553,22 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
   long s = 0;
   auto * const v = & t.database.volumes.find(seqno, s);
 
-  long const offset1 = v->entry_start(MappedFile::sequences, s);
-  long const offset2 = v->entry_start(MappedFile::sequences, s + 1);
-  long const length = offset2 - offset1;
+  auto const offset1 = v->entry_start(MappedFile::sequences, s);
+  auto const offset2 = v->entry_start(MappedFile::sequences, s + 1);
+  auto const length = offset2 - offset1;
   auto const entry = t.map_seq.bytes(offset1, offset2);
 
   if ((t.database.symtype==SymbolType::blastn)||(t.database.symtype==SymbolType::tblastn)||(t.database.symtype==SymbolType::tblastx))
   {
     /* decompress nucleotide sequence */
 
-    long const offset3 = v->ambiguity_start(s);
-    long const aoff = offset3 - offset1;
+    auto const offset3 = v->ambiguity_start(s);
+    auto const aoff = offset3 - offset1;
     assert(aoff >= 1);  // checked when the volume is opened (KI-23)
 
     // the packed nucleotides, then the ambiguity table
     auto const packed = entry.first(static_cast<std::size_t>(aoff));
-    long const nt_length = packed_nt_length(packed.data(), aoff);
+    long const nt_length = packed_nt_length(packed.data(), static_cast<long>(packed.size()));
   
     auto & ntbuffer = t.ntbuffer[static_cast<std::size_t>(c)];
     auto & xxbuffer = t.xxbuffer[static_cast<std::size_t>(c)];
@@ -661,8 +661,8 @@ auto blastdb::getheader(HeaderReader const & t, long seqno) -> View<char>
   long s = 0;
   auto const * const v = & t.database.volumes.find(seqno, s);
 
-  long const offset1 = v->entry_start(MappedFile::headers, s);
-  long const offset2 = v->entry_start(MappedFile::headers, s + 1);
+  auto const offset1 = v->entry_start(MappedFile::headers, s);
+  auto const offset2 = v->entry_start(MappedFile::headers, s + 1);
   assert(offset2 >= offset1);
   return t.map_hdr.bytes(offset1, offset2);
 }
