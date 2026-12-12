@@ -73,19 +73,14 @@ auto blastdb::Volume::reset() -> void
   offset_xsq = 0;
   offset_amb = 0;
 
-  fd_xin.reset();
-  fd_xsq.reset();
-  fd_xhr.reset();
-  fd_msk.reset();
-
   len_xsq = 0;
   len_xhr = 0;
   name_xsq.clear();
   name_xin.clear();
   name_xhr.clear();
   
-  xin_map.reset();
-  msk_map.reset();
+  xin_region.reset();
+  msk_region.reset();
 }
 
 auto blastdb::Volume::open(SymbolType symbol_type, char const * basename) -> void
@@ -115,32 +110,30 @@ auto blastdb::Volume::open_files(SymbolType const symbol_type, char const * cons
       name_psq += ".nsq";
     }
 
-  if (not fd_xin.open(name_pin))
+  long const len_xin = file_size(name_pin);
+  if (len_xin < 0)
   {
     fatal(std::string("Unable to open file ") + name_pin + ".");
   }
 
-  long const len_xin = fd_xin.size();
-
-  if (not xin_map.map(fd_xin.descriptor(), 0, len_xin))
+  // an empty index file is reported as before (mmap() refused it)
+  if ((len_xin == 0) or (not xin_region.read(name_pin, 0, len_xin)))
   {
     fatal(std::string("Unable to map file ") + name_pin + " in memory. It may be empty or too large.");
   }
+  xin_region.close();
 
-  if (not fd_xhr.open(name_phr))
+  len_xhr = file_size(name_phr);
+  if (len_xhr < 0)
   {
     fatal(std::string("Unable to open file ") + name_phr + ".");
   }
 
-  len_xhr = fd_xhr.size();
-
-
-  if (not fd_xsq.open(name_psq))
+  len_xsq = file_size(name_psq);
+  if (len_xsq < 0)
   {
     fatal(std::string("Unable to open file ") + name_psq + ".");
   }
-
-  len_xsq = fd_xsq.size();
   name_xsq = name_psq;
   name_xin = name_pin;
   name_xhr = name_phr;
@@ -151,7 +144,7 @@ auto blastdb::Volume::open_files(SymbolType const symbol_type, char const * cons
    truncated or corrupted file was read beyond its end (KI-23) */
 auto blastdb::Volume::check_index_room(char const * const position, long const size) const -> void
 {
-  auto const * const xin_end = std::next(xin_map.data(), xin_map.size());
+  auto const * const xin_end = std::next(xin_region.data(), xin_region.size());
   if ((size < 0) or (std::distance(position, xin_end) < size))
   {
     fatal(std::string("Database index file ") + name_xin + " is truncated or corrupted.");
@@ -160,7 +153,7 @@ auto blastdb::Volume::check_index_room(char const * const position, long const s
 
 auto blastdb::Volume::read_index_header() -> void
 {
-  auto const * const xin_begin = xin_map.data();
+  auto const * const xin_begin = xin_region.data();
   auto const * p = xin_begin;
   // the next 32-bit field, the cursor moved past it
   auto const next_uint32 = [&p]() -> UINT32
@@ -210,7 +203,7 @@ auto blastdb::Volume::read_index_header() -> void
   symcount_ = static_cast<std::int64_t>(load_uint64_host(p));
   p = std::next(p, uint64_bytes);
   longest_ = next_uint32();
-  offset_xhr = p - xin_map.data();
+  offset_xhr = p - xin_region.data();
   offset_xsq = offset_xhr + (uint32_bytes * (seqcount_ + 1));
   offset_amb = offset_xsq + (uint32_bytes * (seqcount_ + 1));
 }
@@ -222,7 +215,7 @@ auto blastdb::Volume::check_offset_tables(SymbolType const symbol_type) const ->
   bool const is_nucleotide = (symbol_type != SymbolType::blastp) and (symbol_type != SymbolType::blastx) and (symbol_type != SymbolType::sound);
   long const tables_end = (is_nucleotide ? offset_amb : offset_xsq) +
     (uint32_bytes * (seqcount_ + 1));
-  check_index_room(xin_map.data(), tables_end);
+  check_index_room(xin_region.data(), tables_end);
 
   auto const offset_at = [this](long const table, long const seqno) -> long
     {
@@ -270,17 +263,18 @@ auto blastdb::Volume::open_mask() -> void
   //  fprintf(stderr, "Opening msk file: %s\n", masked_mskfile);
   //  fprintf(stderr, "Maxoid: %ld\n", masked_maxoid);
 
-  if (not fd_msk.open(masked_mskfile))
+  long const len_msk = file_size(masked_mskfile);
+  if (len_msk < 0)
   {
     fatal(std::string("Unable to open msk file ") + masked_mskfile + ".");
   }
 
-  long const len_msk = fd_msk.size();
-
-  if (not msk_map.map(fd_msk.descriptor(), 0, len_msk))
+  // an empty mask file is reported as before (mmap() refused it)
+  if ((len_msk == 0) or (not msk_region.read(masked_mskfile, 0, len_msk)))
   {
     fatal(std::string("Unable to mmap msk file ") + masked_mskfile + ".");
   }
+  msk_region.close();
 }
 
 auto blastdb::Volume::set_mask(al_info_t const & alias, std::string const & mskfile) -> void
@@ -298,11 +292,6 @@ auto blastdb::Volume::close() -> void
   time_.clear();
   masked_mskfile.clear();
 
-  xin_map.reset();
-  msk_map.reset();
-
-  fd_msk.reset();
-  fd_xin.reset();
-  fd_xhr.reset();
-  fd_xsq.reset();
+  xin_region.reset();
+  msk_region.reset();
 }
