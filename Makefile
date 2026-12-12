@@ -203,6 +203,7 @@ uninstall :
 
 clean :
 	rm -f *.o *.d *~ $(PROG) gmon.out *.gcno *.gcda *.gcov
+	rm -f blastdb/*.o blastdb/*.d blastdb/*.gcno blastdb/*.gcda
 	rm -f arch/*/*.o arch/*/*.d arch/*/*.gcno arch/*/*.gcda
 	rm -f arch/*/*/*.o arch/*/*/*.d arch/*/*/*.gcno arch/*/*/*.gcda
 
@@ -228,9 +229,11 @@ ifeq ($(ARCH),aarch64)
   ARCH_OBJS += arch/generic/cpu_features.o
 endif
 
+BLASTDB_OBJS = blastdb/file.o
+
 OBJS = options.o search_threads.o align_threads.o database.o asnparse.o align.o matrices.o \
 	stats.o blastkar_partial.o hits.o query.o \
-	$(KERNEL_OBJS) $(ARCH_OBJS)
+	$(BLASTDB_OBJS) $(KERNEL_OBJS) $(ARCH_OBJS)
 
 # Header dependencies are generated alongside each object (*.d
 # files), so that editing any header rebuilds the right objects.

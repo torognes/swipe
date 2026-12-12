@@ -25,6 +25,7 @@
 
 #include "swipe.h"
 #include "print_view.h"  // as_c_string, fprint
+#include "blastdb/file.h"  // MemoryMap, ReadOnlyFile
 #include "blastdb/byte_load.h"  // load_uint32_be, load_uint64_be, load_uint64_host
 #include <algorithm>  // std::all_of, std::fill, std::find, std::max, std::min
 #include <array>
@@ -40,9 +41,7 @@
 #include <memory>  // std::unique_ptr
 #include <string>
 #include <vector>
-#include <fcntl.h>  // open, O_RDONLY (POSIX)
-#include <sys/mman.h>  // mmap, munmap, MAP_FAILED, MAP_SHARED, PROT_READ (POSIX)
-#include <unistd.h>  // close, getpagesize, lseek (POSIX)
+#include <unistd.h>  // getpagesize (POSIX)
 
 /* http://selab.janelia.org/people/farrarm/blastdbfmtv4/blastdbfmt.html */
 
@@ -80,111 +79,9 @@ struct al_info
 };
 using al_info_t = al_info;
 
-namespace {
 
-// a read-only memory mapping of (a region of) a file, unmapped by
-// reset() or by the destructor
-class MemoryMap
-{
-public:
-  MemoryMap() = default;
-  MemoryMap(MemoryMap const &) = delete;
-  MemoryMap(MemoryMap &&) = delete;
-  auto operator=(MemoryMap const &) -> MemoryMap & = delete;
-  auto operator=(MemoryMap &&) -> MemoryMap & = delete;
-  ~MemoryMap()
-  {
-    reset();
-  }
-
-  // maps length bytes of the file fd from offset (a multiple of the
-  // page size); false when mmap() fails (the previous map is released)
-  auto map(int const fd, long const offset, long const length) -> bool
-  {
-    reset();
-    void * const address = mmap(nullptr, static_cast<std::size_t>(length),
-                                PROT_READ, MAP_SHARED, fd, offset);
-    if (address == MAP_FAILED)
-    {
-      return false;
-    }
-    address_ = static_cast<char *>(address);
-    length_ = length;
-    return true;
-  }
-
-  auto reset() noexcept -> void
-  {
-    if (address_ != nullptr)
-    {
-      munmap(address_, static_cast<std::size_t>(length_));
-      address_ = nullptr;
-      length_ = 0;
-    }
-  }
-
-  auto data() const noexcept -> char *
-  {
-    return address_;
-  }
-
-  auto size() const noexcept -> long
-  {
-    return length_;
-  }
-
-private:
-  char * address_ = nullptr;
-  long length_ = 0;
-};
-
-// a file opened read-only, closed by reset() or by the destructor
-class ReadOnlyFile
-{
-public:
-  ReadOnlyFile() = default;
-  ReadOnlyFile(ReadOnlyFile const &) = delete;
-  ReadOnlyFile(ReadOnlyFile &&) = delete;
-  auto operator=(ReadOnlyFile const &) -> ReadOnlyFile & = delete;
-  auto operator=(ReadOnlyFile &&) -> ReadOnlyFile & = delete;
-  ~ReadOnlyFile()
-  {
-    reset();
-  }
-
-  // false when open() fails (the previous file is closed)
-  auto open(std::string const & name) -> bool
-  {
-    reset();
-    descriptor_ = ::open(name.c_str(), O_RDONLY);
-    return descriptor_ >= 0;
-  }
-
-  auto reset() noexcept -> void
-  {
-    if (descriptor_ >= 0)
-    {
-      static_cast<void>(::close(descriptor_));  // a file read only
-      descriptor_ = -1;
-    }
-  }
-
-  auto descriptor() const noexcept -> int
-  {
-    return descriptor_;
-  }
-
-  // the length of the file, in bytes
-  auto size() const -> long
-  {
-    return lseek(descriptor_, 0, SEEK_END);
-  }
-
-private:
-  int descriptor_ = -1;
-};
-
-}  // anonymous namespace
+using blastdb::MemoryMap;
+using blastdb::ReadOnlyFile;
 
 // the two files of a volume that a thread maps windows of
 enum struct MappedFile : unsigned char { sequences, headers };
