@@ -25,7 +25,7 @@
 
 #include "swipe.h"
 #include "print_view.h"  // as_c_string, fprint
-#include "os_byteswap.h"  // bswap_32, bswap_64
+#include "blastdb/byte_load.h"  // load_uint32_be, load_uint64_be, load_uint64_host
 #include <algorithm>  // std::all_of, std::fill, std::find, std::max, std::min
 #include <array>
 #include <cassert>
@@ -707,32 +707,6 @@ static_assert(padding_after(field_alignment + 1, field_alignment) == field_align
 // the BLAST database versions read by swipe
 constexpr long db_version_4 = 4;
 constexpr long db_version_5 = 5;
-
-// numbers stored in the database files, read at any alignment: a cast
-// to an integer pointer is undefined behaviour when the address is not
-// aligned (reported by UBSan), memcpy is not
-auto load_uint32_be(char const * const address) -> UINT32
-{
-  UINT32 value = 0;
-  std::memcpy(&value, address, sizeof(value));
-  return bswap_32(value);
-}
-
-auto load_uint64_be(char const * const address) -> std::uint64_t
-{
-  std::uint64_t value = 0;
-  std::memcpy(&value, address, sizeof(value));
-  return bswap_64(value);
-}
-
-// the residue count of the index file is not byte-swapped (read in the
-// byte order of the host, as before)
-auto load_uint64_host(char const * const address) -> std::uint64_t
-{
-  std::uint64_t value = 0;
-  std::memcpy(&value, address, sizeof(value));
-  return value;
-}
 
 // a decoded nucleotide buffer larger than this (in bytes) is released
 // after use
