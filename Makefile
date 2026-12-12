@@ -229,7 +229,7 @@ ifeq ($(ARCH),aarch64)
   ARCH_OBJS += arch/generic/cpu_features.o
 endif
 
-BLASTDB_OBJS = blastdb/file.o
+BLASTDB_OBJS = blastdb/alias.o blastdb/file.o
 
 OBJS = options.o search_threads.o align_threads.o database.o asnparse.o align.o matrices.o \
 	stats.o blastkar_partial.o hits.o query.o taxid_filter.o \

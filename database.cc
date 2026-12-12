@@ -25,17 +25,16 @@
 
 #include "swipe.h"
 #include "print_view.h"  // as_c_string, fprint
+#include "blastdb/alias.h"  // al_info_t, db_read_alias, get_path, addpath
 #include "blastdb/file.h"  // MemoryMap, ReadOnlyFile
 #include "blastdb/byte_load.h"  // load_uint32_be, load_uint64_be, load_uint64_host
 #include <algorithm>  // std::fill, std::find, std::max, std::min
 #include <array>
 #include <cassert>
-#include <cerrno>  // errno, ERANGE
 #include <climits>  // CHAR_BIT
-#include <cstddef>  // std::ptrdiff_t, std::size_t
+#include <cstddef>  // std::size_t
 #include <cstdint>  // std::int64_t, std::uint64_t
-#include <cstdlib>  // std::strtoll
-#include <cstring>  // std::memcpy, std::strspn
+#include <cstring>  // std::memcpy
 #include <iterator>  // std::distance, std::next
 #include <memory>  // std::unique_ptr
 #include <string>
@@ -66,21 +65,14 @@ auto make_decompress_nt() -> std::array<unsigned int, byte_values>
 
 std::array<unsigned int, byte_values> const decompress_nt = make_decompress_nt();
 
-struct al_info
-{
-  std::string title;
-  std::vector<std::string> dblist;
-  std::vector<std::string> oidlist;
-  long memb_bit = 0;
-  std::int64_t length = 0;  // residues (LENGTH)
-  long maxoid = 0;
-  long nseq = 0;
-};
-using al_info_t = al_info;
 
 
 using blastdb::MemoryMap;
 using blastdb::ReadOnlyFile;
+using blastdb::al_info_t;
+using blastdb::db_read_alias;
+using blastdb::get_path;
+using blastdb::addpath;
 
 // the two files of a volume that a thread maps windows of
 enum struct MappedFile : unsigned char { sequences, headers };
@@ -442,146 +434,6 @@ auto Volume::reset() -> void
 }
 
 
-// the names of a DBLIST or OIDLIST line: words separated by white
-// space or double quotes
-auto getnames(char const * line) -> std::vector<std::string>
-{
-  char const * const ws = " \t\r\n\"";
-  std::vector<std::string> names;
-
-  char const * p = line;
-  while (true)
-  {
-    auto const wslen = strspn(p, ws);
-    auto const namelen = strcspn(std::next(p, static_cast<std::ptrdiff_t>(wslen)), ws);
-    if (namelen == 0)
-    {
-      break;
-    }
-    names.emplace_back(std::next(p, static_cast<std::ptrdiff_t>(wslen)), namelen);
-    p = std::next(p, static_cast<std::ptrdiff_t>(wslen + namelen));
-  }
-
-  return names;
-}
-
-
-
-
-
-
-// true when the alias file line starts with the keyword (a string
-// literal, its length known at compile time); rest is then the text
-// after it
-template <std::size_t Size>
-auto keyword(char const * line, char const (&word)[Size], char const * & rest) -> bool
-{
-  constexpr std::size_t length = Size - 1;  // without the terminating NUL
-  if (std::strncmp(line, word, length) != 0)
-  {
-    return false;
-  }
-  rest = std::next(line, static_cast<std::ptrdiff_t>(length));
-  return true;
-}
-
-// the value of a numeric line of an alias file (LENGTH, NSEQ, MAXOID,
-// MEMB_BIT): a non-negative number, then only white space (KI-43)
-auto alias_number(char const * text, char const * key) -> std::int64_t
-{
-  errno = 0;
-  char * end = nullptr;
-  long long const value = std::strtoll(text, & end, decimal_base);
-  if ((end == text) or (errno == ERANGE) or (value < 0) or
-      (end[std::strspn(end, " \t\r\n")] != '\0'))
-  {
-    fatal(std::string("Illegal ") + key + " value in database alias file.");
-  }
-  return value;
-}
-
-auto db_read_alias(SymbolType symbol_type, char const * basename) -> std::unique_ptr<al_info_t>
-{
-  // open an alias file and read contents
-
-  auto const filename = std::string(basename) + (((symbol_type==SymbolType::blastp)||(symbol_type==SymbolType::blastx)||(symbol_type==SymbolType::sound)) ? ".pal" : ".nal");
-  
-  auto * db_file_xal = fopen(filename.c_str(), "r");
-
-  if (db_file_xal == nullptr)
-  {
-    return nullptr; // no alias file
-  }
-
-  // al file exists
-
-  std::unique_ptr<al_info_t> al_info(new al_info_t());
-  auto title_found = false;
-
-  constexpr int line_size = 10000;  // longer lines: read in pieces
-  std::array<char, line_size> buffer {{}};
-  auto * const line = buffer.data();
-  while (fgets(line, line_size, db_file_xal) != nullptr)
-  {
-    char const * rest = nullptr;
-    if (keyword(line, "TITLE ", rest))
-    {
-      auto const * const title = std::next(rest, static_cast<std::ptrdiff_t>(strspn(rest, " \t")));
-      al_info->title.assign(title, strcspn(title, "\r\n"));
-      title_found = true;
-    }
-    else if (keyword(line, "DBLIST", rest))
-    {
-      al_info->dblist = getnames(rest);
-    }
-    else if (keyword(line, "OIDLIST", rest))
-    {
-      al_info->oidlist = getnames(rest);
-    }
-    else if (keyword(line, "GILIST", rest))
-    {
-      // not implemented
-      fatal("GILIST in database alias files not implemented.");
-    }
-    else if (keyword(line, "TAXIDLIST", rest))
-    {
-      // written by blastdb_aliastool -taxidlist: not implemented, and
-      // ignoring it would search the whole database (KI-39)
-      fatal("TAXIDLIST in database alias files not implemented.");
-    }
-    else if (keyword(line, "SEQIDLIST", rest))
-    {
-      // written by blastdb_aliastool -seqidlist: not implemented (KI-39)
-      fatal("SEQIDLIST in database alias files not implemented.");
-    }
-    else if (keyword(line, "LENGTH ", rest))
-    {
-      al_info->length = alias_number(rest, "LENGTH");
-    }
-    else if (keyword(line, "NSEQ ", rest))
-    {
-      al_info->nseq = alias_number(rest, "NSEQ");
-    }
-    else if (keyword(line, "MAXOID ", rest))
-    {
-      al_info->maxoid = alias_number(rest, "MAXOID");
-    }
-    else if (keyword(line, "MEMB_BIT ", rest))
-    {
-      al_info->memb_bit = alias_number(rest, "MEMB_BIT");
-    }
-  }
-
-  if (not title_found)
-  {
-    al_info->title = basename;
-  }
-
-  static_cast<void>(fclose(db_file_xal));  // an input file
-
-
-  return al_info;
-}
 
 
 // the fields of an index file: big-endian 32-bit numbers, a 64-bit
@@ -792,28 +644,6 @@ auto Volume::check_offset_tables(SymbolType const symbol_type) const -> void
   }
 }
 
-namespace {
-
-// the directory part of basename, up to and including its last '/'
-// (empty without a '/')
-auto get_path(char const * basename) -> std::string
-{
-  std::string const name(basename);
-  auto const last_slash = name.rfind('/');
-  if (last_slash == std::string::npos)
-  {
-    return std::string();
-  }
-  return name.substr(0, last_slash + 1);
-}
-
-auto addpath(std::string const & path, std::string const & base) -> std::string
-{
-  return path + base;
-}
-
-
-}  // anonymous namespace
 
 auto Volume::open_mask() -> void
 {
