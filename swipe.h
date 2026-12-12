@@ -85,6 +85,11 @@ enum struct QueryStrands : long
   both = 3,
 };
 
+// the strands of a nucleotide sequence, as numbered in the strand
+// fields of hits and sequence entries
+constexpr long plus_strand = 0;
+constexpr long minus_strand = 1;
+
 // true when the query strand of index strand (0: plus, 1: minus) is
 // searched
 inline auto searches_strand(QueryStrands const strands, long const strand) -> bool

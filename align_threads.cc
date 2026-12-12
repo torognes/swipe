@@ -98,66 +98,7 @@ auto align_init(Parameters const & parameters, AlignWork const & work,
   data.bestpos.resize(listsize);
   data.bestq.resize(listsize);
 
-  if (parameters.symtype == SymbolType::blastn)
-  {
-    data.qstrand1 = parameters.querystrands == QueryStrands::minus ? 1 : 0;
-    data.qframe1 = 0;
-    data.qstrand2 = parameters.querystrands == QueryStrands::plus ? 0 : 1;
-    data.qframe2 = 0;
-
-    data.dstrand1 = 0;
-    data.dframe1 = 0;
-    data.dstrand2 = 0;
-    data.dframe2 = 0;
-  }
-  else if (parameters.symtype == SymbolType::blastx)
-  {
-    data.qstrand1 = parameters.querystrands == QueryStrands::minus ? 1 : 0;
-    data.qframe1 = 0;
-    data.qstrand2 = parameters.querystrands == QueryStrands::plus ? 0 : 1;
-    data.qframe2 = 2;
-
-    data.dstrand1 = 0;
-    data.dframe1 = 0;
-    data.dstrand2 = 0;
-    data.dframe2 = 0;
-  }
-  else if (parameters.symtype == SymbolType::tblastn)
-  {
-    data.qstrand1 = 0;
-    data.qframe1 = 0;
-    data.qstrand2 = 0;
-    data.qframe2 = 0;
-
-    data.dstrand1 = 0;
-    data.dframe1 = 0;
-    data.dstrand2 = 1;
-    data.dframe2 = 2;
-  }
-  else if (parameters.symtype == SymbolType::tblastx)
-  {
-    data.qstrand1 = parameters.querystrands == QueryStrands::minus ? 1 : 0;
-    data.qframe1 = 0;
-    data.qstrand2 = parameters.querystrands == QueryStrands::plus ? 0 : 1;
-    data.qframe2 = 2;
-
-    data.dstrand1 = 0;
-    data.dframe1 = 0;
-    data.dstrand2 = 1;
-    data.dframe2 = 2;
-  }
-  else
-  {
-    data.qstrand1 = 0;
-    data.qframe1 = 0;
-    data.qstrand2 = 0;
-    data.qframe2 = 0;
-
-    data.dstrand1 = 0;
-    data.dframe1 = 0;
-    data.dstrand2 = 0;
-    data.dframe2 = 0;
-  }
+  data.frames = searched_frames(parameters);
 }
 
 auto align_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
@@ -170,9 +111,9 @@ auto align_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
   if (hitlast < parameters.alignments)
   {
 
-    for (long qstrand = data.qstrand1; qstrand <= data.qstrand2; qstrand++)
+    for (long qstrand = data.frames.query.first_strand; qstrand <= data.frames.query.last_strand; qstrand++)
     {
-      for(long qframe = data.qframe1; qframe <= data.qframe2; qframe++)
+      for(long qframe = data.frames.query.first_frame; qframe <= data.frames.query.last_frame; qframe++)
       {
 	data.start_count = 0;
 

@@ -97,66 +97,7 @@ auto search_init(Parameters const & parameters, SearchWork const & work,
   data.bestpos.resize(listsize);
   data.bestq.resize(listsize);
 
-  if (parameters.symtype == SymbolType::blastn)
-  {
-    data.qstrand1 = parameters.querystrands == QueryStrands::minus ? 1 : 0;
-    data.qframe1 = 0;
-    data.qstrand2 = parameters.querystrands == QueryStrands::plus ? 0 : 1;
-    data.qframe2 = 0;
-
-    data.dstrand1 = 0;
-    data.dframe1 = 0;
-    data.dstrand2 = 0;
-    data.dframe2 = 0;
-  }
-  else if (parameters.symtype == SymbolType::blastx)
-  {
-    data.qstrand1 = parameters.querystrands == QueryStrands::minus ? 1 : 0;
-    data.qframe1 = 0;
-    data.qstrand2 = parameters.querystrands == QueryStrands::plus ? 0 : 1;
-    data.qframe2 = 2;
-
-    data.dstrand1 = 0;
-    data.dframe1 = 0;
-    data.dstrand2 = 0;
-    data.dframe2 = 0;
-  }
-  else if (parameters.symtype == SymbolType::tblastn)
-  {
-    data.qstrand1 = 0;
-    data.qframe1 = 0;
-    data.qstrand2 = 0;
-    data.qframe2 = 0;
-
-    data.dstrand1 = 0;
-    data.dframe1 = 0;
-    data.dstrand2 = 1;
-    data.dframe2 = 2;
-  }
-  else if (parameters.symtype == SymbolType::tblastx)
-  {
-    data.qstrand1 = parameters.querystrands == QueryStrands::minus ? 1 : 0;
-    data.qframe1 = 0;
-    data.qstrand2 = parameters.querystrands == QueryStrands::plus ? 0 : 1;
-    data.qframe2 = 2;
-
-    data.dstrand1 = 0;
-    data.dframe1 = 0;
-    data.dstrand2 = 1;
-    data.dframe2 = 2;
-  }
-  else
-  {
-    data.qstrand1 = 0;
-    data.qframe1 = 0;
-    data.qstrand2 = 0;
-    data.qframe2 = 0;
-
-    data.dstrand1 = 0;
-    data.dframe1 = 0;
-    data.dstrand2 = 0;
-    data.dframe2 = 0;
-  }
+  data.frames = searched_frames(parameters);
 
 }
 
@@ -216,9 +157,9 @@ auto list_entries(Parameters const & parameters, search_data & data) -> void
     {
       if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
       {
-	for (long dstrand = data.dstrand1; dstrand <= data.dstrand2; dstrand++)
+	for (long dstrand = data.frames.database.first_strand; dstrand <= data.frames.database.last_strand; dstrand++)
 	{
-	  for(long dframe = data.dframe1; dframe <= data.dframe2; dframe++)
+	  for(long dframe = data.frames.database.first_frame; dframe <= data.frames.database.last_frame; dframe++)
 	  {
 	    data.start_list[data.start_count++] = pack_entry({seqno, {dstrand, dframe}});
 	  }
@@ -337,9 +278,9 @@ auto search_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 
   blastdb::mapsequences(*data.dbt.sequences, s1, s2);
 
-  for (long qstrand = data.qstrand1; qstrand <= data.qstrand2; qstrand++)
+  for (long qstrand = data.frames.query.first_strand; qstrand <= data.frames.query.last_strand; qstrand++)
   {
-    for(long qframe = data.qframe1; qframe <= data.qframe2; qframe++)
+    for(long qframe = data.frames.query.first_frame; qframe <= data.frames.query.last_frame; qframe++)
     {
       data.out_count = data.start_count;
       std::copy_n(data.start_list.begin(), data.start_count, data.out_list.begin());
@@ -488,6 +429,38 @@ auto calc_chunks(View<long> const volume_sequences,
   }
   
   return biggest_chunk_size;
+}
+
+auto searched_frames(Parameters const & parameters) noexcept -> SearchedFrames
+{
+  auto const symtype = parameters.symtype;
+  auto const nucleotide_query = (symtype == SymbolType::blastn) or
+    (symtype == SymbolType::blastx) or (symtype == SymbolType::tblastx);
+  auto const translated_query = (symtype == SymbolType::blastx) or
+    (symtype == SymbolType::tblastx);
+  auto const translated_database = (symtype == SymbolType::tblastn) or
+    (symtype == SymbolType::tblastx);
+  constexpr auto last_frame = static_cast<long>(frames_per_strand) - 1;
+
+  SearchedFrames frames {{plus_strand, plus_strand, 0, 0},
+                         {plus_strand, plus_strand, 0, 0}};
+  if (nucleotide_query)
+  {
+    frames.query.first_strand =
+      (parameters.querystrands == QueryStrands::minus) ? minus_strand : plus_strand;
+    frames.query.last_strand =
+      (parameters.querystrands == QueryStrands::plus) ? plus_strand : minus_strand;
+  }
+  if (translated_query)
+  {
+    frames.query.last_frame = last_frame;
+  }
+  if (translated_database)
+  {
+    frames.database.last_strand = minus_strand;
+    frames.database.last_frame = last_frame;
+  }
+  return frames;
 }
 
 auto longest_query_frame(Parameters const & parameters, Query const & query) -> long
