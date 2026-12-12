@@ -51,8 +51,9 @@
 #include <new>  // std::bad_alloc
 #include <string>
 
-// the definitions that swipe.cc and hits.cc provide to asnparse.cc
-FILE * out = nullptr;
+// the output of the parser (/dev/null); xml_putc() is the definition
+// that hits.cc provides to asnparse.cc
+FILE * sink = nullptr;
 
 namespace {
 
@@ -215,7 +216,7 @@ auto operator delete[](void * const block, std::size_t /* size */) noexcept -> v
   std::longjmp(on_fatal, 1);
 }
 
-auto xml_putc(char const symbol) noexcept -> void
+auto xml_putc(std::FILE * const out, char const symbol) noexcept -> void
 {
   std::fputc(symbol, out);
 }
@@ -226,9 +227,9 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const * data,
 extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const * data,
                                        std::size_t const size) -> int
 {
-  if (out == nullptr)
+  if (sink == nullptr)
   {
-    out = std::fopen("/dev/null", "w");
+    sink = std::fopen("/dev/null", "w");
   }
 
   // the layouts of the output formats (-m 0, -m 8, -m 9, -m 99)
@@ -275,13 +276,13 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const * data,
         static_cast<void>(parse_getdeflinecount(*parser, header, 0, accept_odd));
         break;
       case 3:
-        parse_header(*parser, header, 0, accept_all, plain);
+        parse_header(sink, *parser, header, 0, accept_all, plain);
         break;
       case 4:
-        parse_header(*parser, header, 0, accept_all, wrapped);
+        parse_header(sink, *parser, header, 0, accept_all, wrapped);
         break;
       default:
-        parse_header(*parser, header, 0, accept_all, identifier);
+        parse_header(sink, *parser, header, 0, accept_all, identifier);
         break;
       }
     }

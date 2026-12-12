@@ -167,7 +167,7 @@ struct blastdb::HeaderReader
 
 namespace {
 
-auto db_print_seq_map(View<char> const sequence, char const * map) -> void
+auto db_print_seq_map(std::FILE * const out, View<char> const sequence, char const * map) -> void
 {
   constexpr std::size_t linelength = 80;
   auto remaining = sequence;
@@ -696,16 +696,17 @@ auto blastdb::parse_header(HeaderReader & t, View<char> const header,
 			   t.database.memb_bit, t.database.taxids, show_gis);
 }
 
-auto blastdb::showheader(HeaderReader & t, View<char> const header,
+auto blastdb::showheader(std::FILE * const out, HeaderReader & t, View<char> const header,
 		   HeaderLayout const & layout) -> void
 {
-  ::parse_header(*t.parser, header,
+  ::parse_header(out, *t.parser, header,
 	       t.database.memb_bit, t.database.taxids, layout);
 }
 
 namespace {
 
-auto db_print_seq(blastdb::SequenceReader & t, long seqno, StrandFrame const where) -> void
+auto db_print_seq(std::FILE * const out, blastdb::SequenceReader & t, long seqno,
+                  StrandFrame const where) -> void
 {
   long const strand = where.strand;
   long frame = where.frame;
@@ -721,15 +722,15 @@ auto db_print_seq(blastdb::SequenceReader & t, long seqno, StrandFrame const whe
 
   if ((t.database.symtype == SymbolType::blastp) || (t.database.symtype == SymbolType::blastx))
   {
-    db_print_seq_map(sequence, sym_ncbi_aa);
+    db_print_seq_map(out, sequence, sym_ncbi_aa);
   }
   else if ((t.database.symtype == SymbolType::blastn) || (t.database.symtype == SymbolType::tblastn) || (t.database.symtype == SymbolType::tblastx))
   {
-    db_print_seq_map(sequence, sym_ncbi_nt16u);
+    db_print_seq_map(out, sequence, sym_ncbi_nt16u);
   }
   else
   {
-    db_print_seq_map(sequence, sym_sound);
+    db_print_seq_map(out, sequence, sym_sound);
   }
 }
 
@@ -755,7 +756,8 @@ auto blastdb::check_inclusion(HeaderReader & t, long seqno) -> bool
   return true;
 }
 
-auto blastdb::show_fasta(Reader & t, long seqno, StrandFrame const where, DumpMode const mode) -> void
+auto blastdb::show_fasta(std::FILE * const out, Reader & t, long seqno, StrandFrame const where,
+                         DumpMode const mode) -> void
 {
   long const strand = where.strand;
   long const frame = where.frame;
@@ -786,7 +788,7 @@ auto blastdb::show_fasta(Reader & t, long seqno, StrandFrame const where, DumpMo
 	fprint(out, '>');
 	fprint(out, as_c_string(deflinetable[static_cast<std::size_t>(i)]));
 	fprint(out, '\n');
-	db_print_seq(*t.sequences, seqno, {strand, frame});
+	db_print_seq(out, *t.sequences, seqno, {strand, frame});
       }
       else
       {
@@ -799,7 +801,7 @@ auto blastdb::show_fasta(Reader & t, long seqno, StrandFrame const where, DumpMo
 	if (i==deflines-1)
 	{
 	  fprint(out, '\n');
-	  db_print_seq(*t.sequences, seqno, {strand, frame});
+	  db_print_seq(out, *t.sequences, seqno, {strand, frame});
 	}
       }
     }

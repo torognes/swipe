@@ -29,7 +29,7 @@
 #include "print_view.h"  // as_c_string, fprint
 #include <cassert>
 #include <cstddef>  // size_t
-#include <cstdio>  // std::fclose, std::ferror, std::fflush
+#include <cstdio>  // std::FILE, std::fclose, std::ferror, std::fflush, fopen
 #include <cstdlib>  // exit, posix_memalign
 #include <string>  // std::string (fatal)
 #include <utility>  // std::move
@@ -43,8 +43,6 @@
 extern char const * const swipe_name_and_version = "SWIPE " SWIPE_VERSION;
 
 /* Other variables */
-
-FILE * out = stdout;  // default output: stdout (--out FILE)
 
 [[noreturn]] auto fatal(char const * message) noexcept -> void
 {
@@ -86,8 +84,9 @@ auto clock_start(time_info & timing) -> void
   timing.clock1 = std::chrono::steady_clock::now();
 }
 
-auto clock_stop(Parameters const & parameters, DatabaseSummary const & summary,
-                Query const & query, time_info & timing) -> void
+auto clock_stop(std::FILE * const out, Parameters const & parameters,
+                DatabaseSummary const & summary, Query const & query,
+                time_info & timing) -> void
 {
   struct tm tms;
   constexpr char const * timeformat = "%a, %e %b %Y %T UTC";
@@ -172,12 +171,13 @@ auto clock_stop(Parameters const & parameters, DatabaseSummary const & summary,
 
 
 
-auto work(Parameters const & parameters, ScoreMatrices const & matrices,
-          Database const & database, Query const & query, long const queryno) -> void
+auto work(std::FILE * const out, Parameters const & parameters,
+          ScoreMatrices const & matrices, Database const & database,
+          Query const & query, long const queryno) -> void
 {
   auto const & summary = blastdb::summary(database);
-  args_show(parameters, summary, query);
-  auto const results = hits_init(parameters, summary, query);
+  args_show(out, parameters, summary, query);
+  auto const results = hits_init(out, parameters, summary, query);
 
   // value-initialized (as the former global): time_info has no
   // default member initializers
@@ -204,7 +204,7 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices,
     fprint(out, "...............................................done\n\n");
   }
  
-  clock_stop(parameters, summary, query, run.ti);
+  clock_stop(out, parameters, summary, query, run.ti);
 
   hits_keep_best(parameters, *results);
 
@@ -216,8 +216,71 @@ auto work(Parameters const & parameters, ScoreMatrices const & matrices,
   //  if (view == 0)
   //    clock_stop(&ti);
 
-  hits_show(parameters, matrices.score_63, database, *results, run);
+  hits_show(out, parameters, matrices.score_63, database, *results, run);
 }
+
+// the output of swipe: stdout, or the file of -o (opened by the
+// constructor); the printers take its stream as a parameter, and
+// close() reports the write errors
+class OutputFile
+{
+public:
+  explicit OutputFile(char const * const filename)
+  {
+    if (filename != nullptr)
+    {
+      auto * f = fopen(filename, "w");
+      if (f == nullptr)
+      {
+        fatal("Unable to open output file for writing.");
+      }
+      stream_ = f;
+      is_file_ = true;
+    }
+  }
+  OutputFile(OutputFile const &) = delete;
+  OutputFile(OutputFile &&) = delete;
+  auto operator=(OutputFile const &) -> OutputFile & = delete;
+  auto operator=(OutputFile &&) -> OutputFile & = delete;
+  // a file not closed by close() (a return before it) is closed here,
+  // without its errors
+  ~OutputFile()
+  {
+    if (is_file_)
+    {
+      static_cast<void>(std::fclose(stream_));
+    }
+  }
+
+  auto stream() const noexcept -> std::FILE *
+  {
+    return stream_;
+  }
+
+  auto close() -> void
+  {
+    /* A write error (full disk, quota, broken pipe) is often deferred by
+       stdio until the buffer is flushed, so check fflush and the error
+       flag before closing; fclose also flushes and can report the same
+       error (as vsearch's CheckedCloseOutputHandle) */
+    if ((std::fflush(stream_) != 0) or (std::ferror(stream_) != 0))
+    {
+      fatal("Unable to write to output file (disk full, quota exceeded, or broken pipe?)");
+    }
+    if (is_file_)
+    {
+      is_file_ = false;
+      if (std::fclose(stream_) != 0)
+      {
+        fatal("Unable to close output file (disk full or quota exceeded?)");
+      }
+    }
+  }
+
+private:
+  std::FILE * stream_ = stdout;  // default output: stdout (--out FILE)
+  bool is_file_ = false;
+};
 
 }  // anonymous namespace
 
@@ -227,6 +290,11 @@ auto main(int argc, char**argv) -> int
   cpu_features_check();
 
   auto const parameters = args_init(argc, argv);
+
+  /* the output file is opened (and truncated) only once all the
+     options are checked (KI-8) */
+  OutputFile output(parameters.outfile);
+  auto * const out = output.stream();
 
   // the database of the search (one per run)
   auto const database = blastdb::open(parameters);
@@ -238,7 +306,7 @@ auto main(int argc, char**argv) -> int
     long const seqcount = blastdb::summary(*database).seqcount;
     for (long i = 0; i < seqcount; i++)
     {
-      blastdb::show_fasta(t, i, {0, 0}, parameters.dump);
+      blastdb::show_fasta(out, t, i, {0, 0}, parameters.dump);
     }
   }
   else
@@ -251,7 +319,7 @@ auto main(int argc, char**argv) -> int
                                    parameters.querystrands, parameters.query_gencode);
     
     {
-      hits_show_begin(parameters.view);
+      hits_show_begin(out, parameters.view);
     }
     
     // value-initialized: no sequence, null pointers, zero lengths
@@ -260,26 +328,15 @@ auto main(int argc, char**argv) -> int
     while (query_read(*reader, query))
     {
       
-      work(parameters, matrices, *database, query, queryno);
+      work(out, parameters, matrices, *database, query, queryno);
       
       queryno++;
     }
     
     {
-      hits_show_end(parameters, queryno);
+      hits_show_end(out, parameters, queryno);
     }
   }
 
-  /* A write error (full disk, quota, broken pipe) is often deferred by
-     stdio until the buffer is flushed, so check fflush and the error
-     flag before closing; fclose also flushes and can report the same
-     error (as vsearch's CheckedCloseOutputHandle) */
-  if ((std::fflush(out) != 0) or (std::ferror(out) != 0))
-  {
-    fatal("Unable to write to output file (disk full, quota exceeded, or broken pipe?)");
-  }
-  if ((parameters.outfile != nullptr) and (std::fclose(out) != 0))
-  {
-    fatal("Unable to close output file (disk full or quota exceeded?)");
-  }
+  output.close();
 }

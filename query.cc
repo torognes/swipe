@@ -539,7 +539,7 @@ auto translate_codons(View<char> const sequence,
 
 
 
-auto query_show(Query const & query) -> void
+auto query_show(std::FILE * const out, Query const & query) -> void
 {
   constexpr std::size_t linewidth = 60;
   for (std::size_t i=0; i<query.description.size(); i+=linewidth)

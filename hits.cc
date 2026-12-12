@@ -50,7 +50,7 @@
 namespace {
 
 // the statistical parameters of the search (Karlin-Altschul), set by
-// hits_init()
+// hits_init(out)
 struct Statistics
 {
   long available = 0;
@@ -261,7 +261,7 @@ struct HitList
 
 // the results of the search of a query: its best hits and the
 // statistical parameters of their E-values and bit scores (owned by
-// work() through a QueryResultsPtr, from hits_init())
+// work() through a QueryResultsPtr, from hits_init(out))
 struct QueryResults
 {
   explicit QueryResults(Query const & searched) : query(searched) {}
@@ -448,8 +448,8 @@ auto threshold_to_long(double const value) -> long
 
 }  // anonymous namespace
 
-auto hits_init(Parameters const & parameters, DatabaseSummary const & summary,
-               Query const & query) -> QueryResultsPtr
+auto hits_init(std::FILE * const out, Parameters const & parameters,
+               DatabaseSummary const & summary, Query const & query) -> QueryResultsPtr
 {
   QueryResultsPtr results(new QueryResults(query));
   auto & hit_list = results->hits;
@@ -871,14 +871,14 @@ struct AlignmentOperation
   long len;
 };
 
-// show_align(): the alignment of a hit, in lines of ALIGNLEN columns
+// show_align(out): the alignment of a hit, in lines of ALIGNLEN columns
 class AlignmentLines
 {
 public:
   explicit AlignmentLines(AlignedHit const & aligned) :
     hit(aligned), q_pos(aligned.q_align_start), d_pos(aligned.d_align_start) {}
 
-  auto putalignop(AlignmentOperation const & operation) -> void;
+  auto putalignop(std::FILE * out, AlignmentOperation const & operation) -> void;
 
 private:
   AlignedHit hit;
@@ -892,7 +892,7 @@ private:
   std::array<char, ALIGNLEN + 1> d_line {{}};
 };
 
-auto AlignmentLines::putalignop(AlignmentOperation const & operation) -> void
+auto AlignmentLines::putalignop(std::FILE * const out, AlignmentOperation const & operation) -> void
 {
   char const c = operation.op;
   long const len = operation.len;
@@ -1040,7 +1040,7 @@ auto next_operation(char const * & cursor) -> AlignmentOperation
   return operation;
 }
 
-auto show_align(AlignedHit const & hit) -> void
+auto show_align(std::FILE * const out, AlignedHit const & hit) -> void
 {
   AlignmentLines lines(hit);
   
@@ -1050,10 +1050,10 @@ auto show_align(AlignedHit const & hit) -> void
   while(p < e)
   {
     auto const operation = next_operation(p);
-    lines.putalignop(operation);
+    lines.putalignop(out, operation);
   }
   
-  lines.putalignop({0, 1});
+  lines.putalignop(out, {0, 1});
 }
 
 // the counts of an alignment, for its summaries
@@ -1221,7 +1221,7 @@ auto count_align(AlignedHit const & hit) -> AlignmentCounts
   return counts;
 }
 
-auto hits_show_expect(double expect_value) -> void
+auto hits_show_expect(std::FILE * const out, double expect_value) -> void
 {
   // the format of an expect value depends on its range: each bound is
   // where the rounded value would need one more character
@@ -1269,7 +1269,7 @@ auto hits_show_expect(double expect_value) -> void
 
 }  // anonymous namespace
 
-auto xml_putc(char const symbol) noexcept -> void
+auto xml_putc(std::FILE * const out, char const symbol) noexcept -> void
 {
   switch (symbol)
     {
@@ -1298,12 +1298,12 @@ namespace {
 
 // print at most max_length characters of text, escaped as XML (KI-27);
 // the text is truncated before it is escaped
-auto xml_print(View<char> const text,
+auto xml_print(std::FILE * const out, View<char> const text,
                std::size_t const max_length = std::numeric_limits<std::size_t>::max()) noexcept -> void
 {
   for (auto const symbol : text.first(std::min(max_length, text.size())))
   {
-    xml_putc(symbol);
+    xml_putc(out, symbol);
   }
 }
 
@@ -1402,7 +1402,7 @@ struct ShownHits
 // the tabular output (-m 8, -m 9): with or without comment lines
 enum struct TabularComments : bool { without, with };
 
-auto hits_show_xml_paralign(Parameters const & parameters,
+auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters,
 			    ScoreMatrix63 const & scores,
 			    QueryResults const & results,
 			    SearchRun const & run,
@@ -1436,13 +1436,13 @@ auto hits_show_xml_paralign(Parameters const & parameters,
   
   fprint(out, "\t\t<queryInformation>\n");
   fprint(out, "\t\t\t<queryFilename>");
-  xml_print(as_c_string(parameters.queryname));
+  xml_print(out, as_c_string(parameters.queryname));
   fprint(out, "</queryFilename>\n");
   fprint(out, "\t\t\t<querySequencetype>");
   fprint(out, as_c_string(qseqtypedescr));
   fprint(out, "</querySequencetype>\n");
   fprint(out, "\t\t\t<queryDescription>");
-  xml_print(as_c_string(query.description));
+  xml_print(out, as_c_string(query.description));
   fprint(out, "</queryDescription>\n");
   fprint(out, "\t\t\t<queryLength>");
   fprint_integer(out, q.len);
@@ -1478,19 +1478,19 @@ auto hits_show_xml_paralign(Parameters const & parameters,
   }
   fprint(out, "\t\t<databaseInformation>\n");
   fprint(out, "\t\t\t<databaseFilename>");
-  xml_print(as_c_string(parameters.databasename));
+  xml_print(out, as_c_string(parameters.databasename));
   fprint(out, "</databaseFilename>\n");
   fprint(out, "\t\t\t<databaseSequencetype>");
   fprint(out, as_c_string(dbseqtypedescr));
   fprint(out, "</databaseSequencetype>\n");
   fprint(out, "\t\t\t<databaseDescription>");
-  xml_print(as_c_string(summary.title));
+  xml_print(out, as_c_string(summary.title));
   fprint(out, "</databaseDescription>\n");
   fprint(out, "\t\t\t<databaseVersion>");
   fprint_integer(out, summary.version);
   fprint(out, "</databaseVersion>\n");
   fprint(out, "\t\t\t<databaseDate>");
-  xml_print(as_c_string(summary.time));
+  xml_print(out, as_c_string(summary.time));
   fprint(out, "</databaseDate>\n");
   fprint(out, "\t\t\t<residueCount>");
   fprint_integer(out, summary.masked_symcount);
@@ -1536,7 +1536,7 @@ auto hits_show_xml_paralign(Parameters const & parameters,
   else
   {
     fprint(out, "\t\t\t<scoreMatrix>");
-    xml_print(as_c_string(parameters.matrixname));
+    xml_print(out, as_c_string(parameters.matrixname));
     fprint(out, "</scoreMatrix>\n");
   }
 
@@ -1655,16 +1655,16 @@ auto hits_show_xml_paralign(Parameters const & parameters,
     fprint(out, "\t\t\t\t\t<shortVersionLinkDestination>http://www.ncbi.nlm.nih.gov/entrez/query.fcgi?cmd=Search&amp;db=");
     fprint(out, as_c_string(ncbidb));
     fprint(out, "&amp;term=");
-    xml_print(parts.link);
+    xml_print(out, parts.link);
     fprint(out, "&amp;doptcmdl=");
     fprint(out, as_c_string(ncbiopt));
     fprint(out, "</shortVersionLinkDestination>\n");
     fprint(out, "\t\t\t\t\t<shortVersionLinkText>");
-    xml_print(parts.link);
+    xml_print(out, parts.link);
     fprint(out, "</shortVersionLinkText>\n");
     fprint(out, "\t\t\t\t</shortVersionLink>\n");
     fprint(out, "\t\t\t\t<shortVersionName>");
-    xml_print(parts.rest, short_name_length);
+    xml_print(out, parts.rest, short_name_length);
     fprint(out, "</shortVersionName>\n");
     if (parameters.symtype == SymbolType::blastn)
     {
@@ -1747,17 +1747,17 @@ auto hits_show_xml_paralign(Parameters const & parameters,
 	fprint(out, "\t\t\t\t\t\t<longVersionLinkDestination>http://www.ncbi.nlm.nih.gov/entrez/query.fcgi?cmd=Search&amp;db=");
 	fprint(out, as_c_string(ncbidb));
 	fprint(out, "&amp;term=");
-	xml_print(parts.link);
+	xml_print(out, parts.link);
 	fprint(out, "&amp;doptcmdl=");
 	fprint(out, as_c_string(ncbiopt));
 	fprint(out, "</longVersionLinkDestination>\n");
 	fprint(out, "\t\t\t\t\t\t<longVersionLinkText>");
-	xml_print(parts.link);
+	xml_print(out, parts.link);
 	fprint(out, "</longVersionLinkText>\n");
 	fprint(out, "\t\t\t\t\t</longVersionLink>\n");
       
 	fprint(out, "\t\t\t\t\t<longVersionName>");
-	xml_print(parts.rest);
+	xml_print(out, parts.rest);
 	fprint(out, "</longVersionName>\n");
       }
         
@@ -1925,7 +1925,7 @@ auto query_id(std::string const & description) -> View<char>
   return make_view(description).first(static_cast<std::size_t>(std::distance(description.begin(), end)));
 }
 
-auto show_description(std::string const & description) -> void
+auto show_description(std::FILE * const out, std::string const & description) -> void
 {
   fprint(out, query_id(description));
 }
@@ -1933,12 +1933,12 @@ auto show_description(std::string const & description) -> void
 // query id (the description up to its first whitespace character),
 // escaped as XML
 // (KI-27)
-auto show_description_xml(std::string const & description) -> void
+auto show_description_xml(std::FILE * const out, std::string const & description) -> void
 {
-  xml_print(query_id(description));
+  xml_print(out, query_id(description));
 }
 
-auto hits_show_xml(Parameters const & parameters,
+auto hits_show_xml(std::FILE * const out, Parameters const & parameters,
 		   ScoreMatrix63 const & scores,
 		   QueryResults const & results,
 		   ShownHits const & shown,
@@ -1973,13 +1973,13 @@ auto hits_show_xml(Parameters const & parameters,
     fprint_integer(out, seqno);
     fprint(out, "</track>\n");
     fprint(out, "      <query>");
-    show_description_xml(query.description);
+    show_description_xml(out, query.description);
     fprint(out, "</query>\n");
     fprint(out, "      <name>");
     HeaderLayout layout;
     layout.show_gis = parameters.show_gis;
     layout.escaping = Escaping::xml;
-    blastdb::showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
+    blastdb::showheader(out, t, make_view(hit_entry(hit_list, i).header_address), layout);
     fprint(out, "</name>\n");
     fprint(out, "      <len>");
     fprint_integer(out, dlen);
@@ -2059,20 +2059,20 @@ auto blast_query_length(Query const & query, SymbolType const symbol_type) -> lo
 }
 
 // an element of one line: "<name>text</name>", text escaped as XML
-auto blast_xml_element(char const * const indent, char const * const name,
+auto blast_xml_element(std::FILE * const out, char const * const indent, char const * const name,
                        View<char> const text) -> void
 {
   fprint(out, as_c_string(indent));
   fprint(out, '<');
   fprint(out, as_c_string(name));
   fprint(out, '>');
-  xml_print(text);
+  xml_print(out, text);
   fprint(out, "</");
   fprint(out, as_c_string(name));
   fprint(out, ">\n");
 }
 
-auto blast_xml_integer(char const * const indent, char const * const name,
+auto blast_xml_integer(std::FILE * const out, char const * const indent, char const * const name,
                        std::int64_t const value) -> void
 {
   fprint(out, as_c_string(indent));
@@ -2086,7 +2086,7 @@ auto blast_xml_integer(char const * const indent, char const * const name,
 }
 
 // a real number, as BLAST+ prints them (%g: 6 significant digits)
-auto blast_xml_real(char const * const indent, char const * const name,
+auto blast_xml_real(std::FILE * const out, char const * const indent, char const * const name,
                     double const value) -> void
 {
   fprintf(out, "%s<%s>%g</%s>\n", indent, name, value, name);
@@ -2100,46 +2100,48 @@ auto blast_query_id(long const query_index) -> std::string
 
 // the head of the document, with the first query (an empty query if
 // there is none: nullptr)
-auto blast_xml_head(Parameters const & parameters, Query const * const query) -> void
+auto blast_xml_head(std::FILE * const out, Parameters const & parameters,
+                    Query const * const query) -> void
 {
   auto const query_index = 0L;
   fprint(out, "<?xml version=\"1.0\"?>\n");
   fprint(out, "<!DOCTYPE BlastOutput PUBLIC \"-//NCBI//NCBI BlastOutput/EN\" \"http://www.ncbi.nlm.nih.gov/dtd/NCBI_BlastOutput.dtd\">\n");
   fprint(out, "<BlastOutput>\n");
-  blast_xml_element("  ", "BlastOutput_program",
+  blast_xml_element(out, "  ", "BlastOutput_program",
                     as_c_string(blast_program_name(parameters.symtype)));
-  blast_xml_element("  ", "BlastOutput_version", as_c_string(swipe_name_and_version));
-  blast_xml_element("  ", "BlastOutput_reference",
+  blast_xml_element(out, "  ", "BlastOutput_version", as_c_string(swipe_name_and_version));
+  blast_xml_element(out, "  ", "BlastOutput_reference",
                     as_c_string("T. Rognes (2011) Faster Smith-Waterman database searches with inter-sequence SIMD parallelisation, BMC Bioinformatics, 12:221."));
-  blast_xml_element("  ", "BlastOutput_db", as_c_string(parameters.databasename));
+  blast_xml_element(out, "  ", "BlastOutput_db", as_c_string(parameters.databasename));
   if (query != nullptr)
   {
-    blast_xml_element("  ", "BlastOutput_query-ID", make_view(blast_query_id(query_index)));
-    blast_xml_element("  ", "BlastOutput_query-def", make_view(query->description));
-    blast_xml_integer("  ", "BlastOutput_query-len", blast_query_length(*query, parameters.symtype));
+    blast_xml_element(out, "  ", "BlastOutput_query-ID", make_view(blast_query_id(query_index)));
+    blast_xml_element(out, "  ", "BlastOutput_query-def", make_view(query->description));
+    blast_xml_integer(out, "  ", "BlastOutput_query-len",
+                      blast_query_length(*query, parameters.symtype));
   }
   else
   {
-    blast_xml_element("  ", "BlastOutput_query-ID", View<char>{});
-    blast_xml_element("  ", "BlastOutput_query-def", View<char>{});
-    blast_xml_integer("  ", "BlastOutput_query-len", 0);
+    blast_xml_element(out, "  ", "BlastOutput_query-ID", View<char>{});
+    blast_xml_element(out, "  ", "BlastOutput_query-def", View<char>{});
+    blast_xml_integer(out, "  ", "BlastOutput_query-len", 0);
   }
   fprint(out, "  <BlastOutput_param>\n");
   fprint(out, "    <Parameters>\n");
   if (parameters.symtype != SymbolType::blastn)
   {
-    blast_xml_element("      ", "Parameters_matrix", as_c_string(parameters.matrixname));
+    blast_xml_element(out, "      ", "Parameters_matrix", as_c_string(parameters.matrixname));
   }
-  blast_xml_real("      ", "Parameters_expect", parameters.expect);
+  blast_xml_real(out, "      ", "Parameters_expect", parameters.expect);
   if (parameters.symtype == SymbolType::blastn)
   {
-    blast_xml_integer("      ", "Parameters_sc-match", parameters.matchscore);
-    blast_xml_integer("      ", "Parameters_sc-mismatch", parameters.mismatchscore);
+    blast_xml_integer(out, "      ", "Parameters_sc-match", parameters.matchscore);
+    blast_xml_integer(out, "      ", "Parameters_sc-mismatch", parameters.mismatchscore);
   }
-  blast_xml_integer("      ", "Parameters_gap-open", parameters.gapopen);
-  blast_xml_integer("      ", "Parameters_gap-extend", parameters.gapextend);
+  blast_xml_integer(out, "      ", "Parameters_gap-open", parameters.gapopen);
+  blast_xml_integer(out, "      ", "Parameters_gap-extend", parameters.gapextend);
   // no low-complexity filter
-  blast_xml_element("      ", "Parameters_filter", as_c_string("F"));
+  blast_xml_element(out, "      ", "Parameters_filter", as_c_string("F"));
   fprint(out, "    </Parameters>\n");
   fprint(out, "  </BlastOutput_param>\n");
   fprint(out, "<BlastOutput_iterations>\n");
@@ -2225,7 +2227,7 @@ auto blast_frame(long const strand, long const frame) -> long
   return (strand != 0) ? -(frame + 1) : (frame + 1);
 }
 
-auto hits_show_xml_blast(Parameters const & parameters,
+auto hits_show_xml_blast(std::FILE * const out, Parameters const & parameters,
                          ScoreMatrix63 const & scores,
                          QueryResults const & results,
                          SearchRun const & run,
@@ -2241,14 +2243,14 @@ auto hits_show_xml_blast(Parameters const & parameters,
 
   if (run.queryno == 0)
   {
-    blast_xml_head(parameters, & query);
+    blast_xml_head(out, parameters, & query);
   }
 
   fprint(out, "<Iteration>\n");
-  blast_xml_integer("  ", "Iteration_iter-num", run.queryno + 1);
-  blast_xml_element("  ", "Iteration_query-ID", make_view(blast_query_id(run.queryno)));
-  blast_xml_element("  ", "Iteration_query-def", make_view(query.description));
-  blast_xml_integer("  ", "Iteration_query-len", blast_query_length(query, symtype));
+  blast_xml_integer(out, "  ", "Iteration_iter-num", run.queryno + 1);
+  blast_xml_element(out, "  ", "Iteration_query-ID", make_view(blast_query_id(run.queryno)));
+  blast_xml_element(out, "  ", "Iteration_query-def", make_view(query.description));
+  blast_xml_integer(out, "  ", "Iteration_query-len", blast_query_length(query, symtype));
   fprint(out, "<Iteration_hits>\n");
 
   for (long i = 0; i < shown.alignments; i++)
@@ -2330,31 +2332,31 @@ auto hits_show_xml_blast(Parameters const & parameters,
     }
 
     fprint(out, "<Hit>\n");
-    blast_xml_integer("  ", "Hit_num", i + 1);
-    blast_xml_element("  ", "Hit_id", first.id);
-    blast_xml_element("  ", "Hit_def", make_view(definition));
-    blast_xml_element("  ", "Hit_accession", make_view(blast_accession(first.id)));
-    blast_xml_integer("  ", "Hit_len", translated_db ? entry.dlennt : entry.dlen);
+    blast_xml_integer(out, "  ", "Hit_num", i + 1);
+    blast_xml_element(out, "  ", "Hit_id", first.id);
+    blast_xml_element(out, "  ", "Hit_def", make_view(definition));
+    blast_xml_element(out, "  ", "Hit_accession", make_view(blast_accession(first.id)));
+    blast_xml_integer(out, "  ", "Hit_len", translated_db ? entry.dlennt : entry.dlen);
     fprint(out, "  <Hit_hsps>\n");
     fprint(out, "    <Hsp>\n");
-    blast_xml_integer("      ", "Hsp_num", 1);
-    blast_xml_real("      ", "Hsp_bit-score", bit_score_of(statistics, entry.score));
-    blast_xml_integer("      ", "Hsp_score", entry.score);
-    blast_xml_real("      ", "Hsp_evalue", expect_value_of(statistics, entry.score));
-    blast_xml_integer("      ", "Hsp_query-from", q_from);
-    blast_xml_integer("      ", "Hsp_query-to", q_to);
-    blast_xml_integer("      ", "Hsp_hit-from", d_from);
-    blast_xml_integer("      ", "Hsp_hit-to", d_to);
-    blast_xml_integer("      ", "Hsp_query-frame", query_frame);
-    blast_xml_integer("      ", "Hsp_hit-frame", hit_frame);
-    blast_xml_integer("      ", "Hsp_identity", counts.identities);
-    blast_xml_integer("      ", "Hsp_positive",
+    blast_xml_integer(out, "      ", "Hsp_num", 1);
+    blast_xml_real(out, "      ", "Hsp_bit-score", bit_score_of(statistics, entry.score));
+    blast_xml_integer(out, "      ", "Hsp_score", entry.score);
+    blast_xml_real(out, "      ", "Hsp_evalue", expect_value_of(statistics, entry.score));
+    blast_xml_integer(out, "      ", "Hsp_query-from", q_from);
+    blast_xml_integer(out, "      ", "Hsp_query-to", q_to);
+    blast_xml_integer(out, "      ", "Hsp_hit-from", d_from);
+    blast_xml_integer(out, "      ", "Hsp_hit-to", d_to);
+    blast_xml_integer(out, "      ", "Hsp_query-frame", query_frame);
+    blast_xml_integer(out, "      ", "Hsp_hit-frame", hit_frame);
+    blast_xml_integer(out, "      ", "Hsp_identity", counts.identities);
+    blast_xml_integer(out, "      ", "Hsp_positive",
                       (symtype == SymbolType::blastn) ? counts.identities : counts.positives);
-    blast_xml_integer("      ", "Hsp_gaps", counts.indels);
-    blast_xml_integer("      ", "Hsp_align-len", counts.aligned);
-    blast_xml_element("      ", "Hsp_qseq", make_view(alignment.qline));
-    blast_xml_element("      ", "Hsp_hseq", make_view(alignment.dline));
-    blast_xml_element("      ", "Hsp_midline", make_view(midline));
+    blast_xml_integer(out, "      ", "Hsp_gaps", counts.indels);
+    blast_xml_integer(out, "      ", "Hsp_align-len", counts.aligned);
+    blast_xml_element(out, "      ", "Hsp_qseq", make_view(alignment.qline));
+    blast_xml_element(out, "      ", "Hsp_hseq", make_view(alignment.dline));
+    blast_xml_element(out, "      ", "Hsp_midline", make_view(midline));
     fprint(out, "    </Hsp>\n");
     fprint(out, "  </Hit_hsps>\n");
     fprint(out, "</Hit>\n");
@@ -2363,14 +2365,14 @@ auto hits_show_xml_blast(Parameters const & parameters,
   fprint(out, "</Iteration_hits>\n");
   fprint(out, "  <Iteration_stat>\n");
   fprint(out, "    <Statistics>\n");
-  blast_xml_integer("      ", "Statistics_db-num", statistics.db_sequences);
-  blast_xml_integer("      ", "Statistics_db-len", statistics.db_residues);
-  blast_xml_integer("      ", "Statistics_hsp-len", statistics.length_adjustment);
+  blast_xml_integer(out, "      ", "Statistics_db-num", statistics.db_sequences);
+  blast_xml_integer(out, "      ", "Statistics_db-len", statistics.db_residues);
+  blast_xml_integer(out, "      ", "Statistics_hsp-len", statistics.length_adjustment);
   // a product of two lengths: all its digits, as BLAST+
   fprintf(out, "      <Statistics_eff-space>%.0f</Statistics_eff-space>\n", statistics.search_space);
-  blast_xml_real("      ", "Statistics_kappa", statistics.K);
-  blast_xml_real("      ", "Statistics_lambda", statistics.lambda);
-  blast_xml_real("      ", "Statistics_entropy", statistics.H);
+  blast_xml_real(out, "      ", "Statistics_kappa", statistics.K);
+  blast_xml_real(out, "      ", "Statistics_lambda", statistics.lambda);
+  blast_xml_real(out, "      ", "Statistics_entropy", statistics.H);
   fprint(out, "    </Statistics>\n");
   fprint(out, "  </Iteration_stat>\n");
   if (shown.alignments == 0)
@@ -2380,7 +2382,7 @@ auto hits_show_xml_blast(Parameters const & parameters,
   fprint(out, "</Iteration>\n");
 }
 
-auto hits_show_tsv(Parameters const & parameters,
+auto hits_show_tsv(std::FILE * const out, Parameters const & parameters,
 		   ScoreMatrix63 const & scores,
 		   QueryResults const & results,
 		   ShownHits const & shown,
@@ -2416,12 +2418,12 @@ auto hits_show_tsv(Parameters const & parameters,
 
   for(long i=0; i<shown.alignments; i++)
   {
-    show_description(query.description);
+    show_description(out, query.description);
     fprint(out, '\t');
     HeaderLayout layout;
     layout.show_gis = GiNumbers::shown;
     layout.text = DeflineText::identifier;
-    blastdb::showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
+    blastdb::showheader(out, t, make_view(hit_entry(hit_list, i).header_address), layout);
     
     
     auto const hit = aligned_hit(parameters, scores, results, i);
@@ -2456,7 +2458,7 @@ auto hits_show_tsv(Parameters const & parameters,
   }
 }
 
-auto hits_show_plain(Parameters const & parameters,
+auto hits_show_plain(std::FILE * const out, Parameters const & parameters,
 		     ScoreMatrix63 const & scores,
 		     QueryResults const & results,
 		     ShownHits const & shown,
@@ -2489,7 +2491,7 @@ auto hits_show_plain(Parameters const & parameters,
 	layout.show_gis = parameters.show_gis;
 	layout.maxlen = headerlen;
 	layout.linelen = headerlen;
-	blastdb::showheader(t, 
+	blastdb::showheader(out, t, 
 		      make_view(hit.header_address), layout);
 
 	auto const score = hit.score;
@@ -2531,7 +2533,7 @@ auto hits_show_plain(Parameters const & parameters,
 		
 	  fprint(out, "   ");
 		
-	  hits_show_expect(expect_value);
+	  hits_show_expect(out, expect_value);
 	}
 	else
 	{
@@ -2550,7 +2552,7 @@ auto hits_show_plain(Parameters const & parameters,
 	layout.indent = alignment_header_indent;
 	layout.linelen = alignment_header_width;
 	layout.maxdeflines = LONG_MAX;
-	blastdb::showheader(t, make_view(hit_entry(hit_list, i).header_address), layout);
+	blastdb::showheader(out, t, make_view(hit_entry(hit_list, i).header_address), layout);
 	if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
 	{
 	  fprint(out, "          Length = ");
@@ -2573,7 +2575,7 @@ auto hits_show_plain(Parameters const & parameters,
 	  auto const expect_value = expect_value_of(statistics, score);
 		
 	  fprintf(out, " Score = %.1lf bits (%ld), Expect = ", bits, score);
-	  hits_show_expect(expect_value);
+	  hits_show_expect(out, expect_value);
 	}
 	else
 	{
@@ -2647,7 +2649,7 @@ auto hits_show_plain(Parameters const & parameters,
 	  fprint(out, '\n');
 	}
 
-	show_align(hit);
+	show_align(out, hit);
 	fprint(out, "\n");
       }
 	  
@@ -2657,7 +2659,7 @@ auto hits_show_plain(Parameters const & parameters,
 
 }  // anonymous namespace
 
-auto hits_show_begin(OutputFormat view) -> void
+auto hits_show_begin(std::FILE * const out, OutputFormat view) -> void
 {
   if (view==OutputFormat::plain)
     {
@@ -2698,16 +2700,16 @@ auto hits_show_begin(OutputFormat view) -> void
 }
 
 // the head of BLAST XML (-m 5) names the first query: it is printed
-// with the results of the first query (hits_show()), or here if there
+// with the results of the first query (hits_show(out)), or here if there
 // is no query
-auto hits_show_end(Parameters const & parameters, long const queries) -> void
+auto hits_show_end(std::FILE * const out, Parameters const & parameters, long const queries) -> void
 {
   auto const view = parameters.view;
   if (view == OutputFormat::blast_xml)
   {
     if (queries == 0)
     {
-      blast_xml_head(parameters, nullptr);
+      blast_xml_head(out, parameters, nullptr);
     }
     fprint(out, "</BlastOutput_iterations>\n");
     fprint(out, "</BlastOutput>\n");
@@ -2772,7 +2774,7 @@ auto hits_keep_best(Parameters const & parameters, QueryResults & results) -> vo
   fprint(stderr, " best scores are not shown (increase --num_descriptions and --num_alignments)\n");
 }
 
-auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
+auto hits_show(std::FILE * const out, Parameters const & parameters, ScoreMatrix63 const & scores,
                Database const & database, QueryResults const & results,
                SearchRun const & run) -> void
 {
@@ -2789,25 +2791,26 @@ auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
 
   if(view == OutputFormat::plain)
   {
-    hits_show_plain(parameters, scores, results, shown, *t);
+    hits_show_plain(out, parameters, scores, results, shown, *t);
   }
   else if (view == OutputFormat::blast_xml)
   {
-    hits_show_xml_blast(parameters, scores, results, run, shown, *t);
+    hits_show_xml_blast(out, parameters, scores, results, run, shown, *t);
   }
   else if (view==OutputFormat::xml)
   {
-    hits_show_xml(parameters, scores, results, shown, *t);
+    hits_show_xml(out, parameters, scores, results, shown, *t);
   }
   else if ((view==OutputFormat::tabular)||(view==OutputFormat::tabular_with_comments))
   {
     auto const comments = (view == OutputFormat::tabular_with_comments) ?
       TabularComments::with : TabularComments::without;
-    hits_show_tsv(parameters, scores, results, shown, comments, *t);
+    hits_show_tsv(out, parameters, scores, results, shown, comments, *t);
   }
   else if (view==OutputFormat::paralign_xml)
   {
-    hits_show_xml_paralign(parameters, scores, results, run, blastdb::summary(database), shown, *t);
+    hits_show_xml_paralign(out, parameters, scores, results, run, blastdb::summary(database),
+                           shown, *t);
   }
 }
 

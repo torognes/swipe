@@ -807,7 +807,8 @@ auto parse_blast_def_line(asnparse_info & p) -> void
 // the length of the ellipsis ("...") that ends a truncated defline
 constexpr unsigned long ellipsis_length = 3;
 
-auto show_deflines(asnparse_info const & p, std::vector<std::string> & deflinetable) -> void
+auto show_deflines(std::FILE * const out, asnparse_info const & p,
+                   std::vector<std::string> & deflinetable) -> void
 {
   auto const deflines = static_cast<long>(deflinetable.size());
   for (long x = 0; x < std::min(deflines, p.maxdeflines); x++)
@@ -864,7 +865,7 @@ auto show_deflines(asnparse_info const & p, std::vector<std::string> & deflineta
 	{
 	  if (p.escaping == Escaping::xml)
 	  {
-	    xml_putc(text[pos]);
+	    xml_putc(out, text[pos]);
 	  }
 	  else
 	  {
@@ -972,8 +973,8 @@ auto parse_getdeflines(asnparse_info & p, View<char> const header, long memb, Ta
   return parse_deflines(p);
 }
 
-auto parse_header(asnparse_info & p, View<char> const header, long memb, 
-		  TaxidFilter const & taxids, HeaderLayout const & layout) -> void
+auto parse_header(std::FILE * const out, asnparse_info & p, View<char> const header,
+		  long memb, TaxidFilter const & taxids, HeaderLayout const & layout) -> void
 {
   p.escaping = layout.escaping;
   p.show_gis = layout.show_gis;
@@ -989,7 +990,7 @@ auto parse_header(asnparse_info & p, View<char> const header, long memb,
   start_header(p, header);
 
   auto deflinetable = parse_deflines(p);
-  show_deflines(p, deflinetable);
+  show_deflines(out, p, deflinetable);
 }
 
 auto parse_getdeflinecount(asnparse_info & p, View<char> const header,

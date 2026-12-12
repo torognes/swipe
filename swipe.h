@@ -192,8 +192,8 @@ struct Query;  // a query (below)
 
 // options.cc
 auto args_init(int argc, char * const * argv) -> Parameters;
-auto args_show(Parameters const & parameters, DatabaseSummary const & summary,
-               Query const & query) -> void;
+auto args_show(std::FILE * out, Parameters const & parameters,
+               DatabaseSummary const & summary, Query const & query) -> void;
 
 
 
@@ -240,8 +240,6 @@ constexpr std::size_t translation_table_size = nucleotide_codes * nucleotide_cod
 // query reader (query_init()), the one of the database (-D) by the
 // database (blastdb::open())
 auto translation_table(long tableno) -> std::array<char, translation_table_size>;
-
-extern FILE * out;
 
 
 struct sequence
@@ -391,7 +389,7 @@ using QueryReaderPtr = std::unique_ptr<QueryReader, QueryReaderDelete>;
 auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands,
                 long query_gencode) -> QueryReaderPtr;
 auto query_read(QueryReader & reader, Query & query) -> bool;
-auto query_show(Query const & query) -> void;
+auto query_show(std::FILE * out, Query const & query) -> void;
 
 // the reverse complement of a nucleotide sequence, NUL-terminated, into
 // complement (at least sequence.size() + 1 bytes)
@@ -470,7 +468,7 @@ auto parser_create(TaxidInfo show_taxid) -> Parser;
 enum struct Escaping : int { none, xml };
 
 // print a character to out, escaped as XML (&amp; &lt; &gt; &quot; &apos;)
-auto xml_putc(char symbol) noexcept -> void;
+auto xml_putc(std::FILE * out, char symbol) noexcept -> void;
 
 // deflines: whole, or only their identifier (up to the first space)
 enum struct DeflineText : int { identifier, full };
@@ -511,8 +509,8 @@ private:
   Buffer<unsigned char> bitmap_;  // one bit per taxid (-x); empty: no filter
 };
 
-auto parse_header(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids,
-		  HeaderLayout const & layout) -> void;
+auto parse_header(std::FILE * out, asnparse_info & p, View<char> header, long memb,
+		  TaxidFilter const & taxids, HeaderLayout const & layout) -> void;
 
 // the deflines of a header that pass the membership and taxid filters
 auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids, GiNumbers show_gis) -> std::vector<std::string>;
@@ -544,10 +542,10 @@ auto make_reader(Database const & database) -> Reader;
 auto parse_header(HeaderReader & t, View<char> header,
                   GiNumbers show_gis) -> std::vector<std::string>;
 
-auto showheader(HeaderReader & t, View<char> header,
+auto showheader(std::FILE * out, HeaderReader & t, View<char> header,
                 HeaderLayout const & layout) -> void;
 
-auto show_fasta(Reader & t, long seqno,
+auto show_fasta(std::FILE * out, Reader & t, long seqno,
                 StrandFrame where, DumpMode mode) -> void;
 
 auto check_inclusion(HeaderReader & t, long seqno) -> bool;
@@ -643,8 +641,8 @@ struct QueryResultsDelete
 using QueryResultsPtr = std::unique_ptr<QueryResults, QueryResultsDelete>;
 
 // the results of the query (they hold a reference to it)
-auto hits_init(Parameters const & parameters, DatabaseSummary const & summary,
-               Query const & query) -> QueryResultsPtr;
+auto hits_init(std::FILE * out, Parameters const & parameters,
+               DatabaseSummary const & summary, Query const & query) -> QueryResultsPtr;
 // strands and frames of a hit: query and database sequence
 struct HitStrands
 {
@@ -661,9 +659,9 @@ auto hits_keep_best(Parameters const & parameters, QueryResults & results) -> vo
 auto hits_getcount(QueryResults const & results) -> long;
 auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
                 QueryResults & results, blastdb::Reader & t, long i) -> void;
-auto hits_show_begin(OutputFormat view) -> void;
-auto hits_show_end(Parameters const & parameters, long queries) -> void;
-auto hits_show(Parameters const & parameters, ScoreMatrix63 const & scores,
+auto hits_show_begin(std::FILE * out, OutputFormat view) -> void;
+auto hits_show_end(std::FILE * out, Parameters const & parameters, long queries) -> void;
+auto hits_show(std::FILE * out, Parameters const & parameters, ScoreMatrix63 const & scores,
                Database const & database, QueryResults const & results,
                SearchRun const & run) -> void;
 // a hit of the list: its database sequence, score, strands and frames
