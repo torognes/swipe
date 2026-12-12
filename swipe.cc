@@ -31,6 +31,7 @@
 #include <cstddef>  // size_t
 #include <cstdio>  // std::FILE, std::fclose, std::ferror, std::fflush, fopen
 #include <cstdlib>  // exit, posix_memalign
+#include <ctime>  // std::gmtime, strftime, time
 #include <string>  // std::string (fatal)
 #include <utility>  // std::move
 
@@ -88,21 +89,28 @@ auto clock_stop(std::FILE * const out, Parameters const & parameters,
                 DatabaseSummary const & summary, Query const & query,
                 time_info & timing) -> void
 {
-  struct tm tms;
   constexpr char const * timeformat = "%a, %e %b %Y %T UTC";
 
   timing.clock2 = std::chrono::steady_clock::now();
   static_cast<void>(time(& timing.t2));
 
+  // std::gmtime() (C++11) replaces gmtime_r() (POSIX): its result is
+  // a static object, overwritten by the next call, so each date is
+  // formatted before the next call; called by the main thread only
+  // C++20 refactoring: replace with std::chrono::year_month_day and
+  // std::chrono::hh_mm_ss (no static object)
+
   // strftime() returns 0 when the buffer is too small (its contents
   // are then undefined): the buffers hold the longest date
-  gmtime_r(&timing.t1, & tms);
-  auto const start_length = strftime(timing.starttime.data(), timing.starttime.size(), timeformat, & tms);
+  auto const * const start_tm = std::gmtime(&timing.t1);
+  assert(start_tm != nullptr);
+  auto const start_length = strftime(timing.starttime.data(), timing.starttime.size(), timeformat, start_tm);
   assert(start_length != 0);
   static_cast<void>(start_length);
   
-  gmtime_r(&timing.t2, & tms);
-  auto const end_length = strftime(timing.endtime.data(), timing.endtime.size(), timeformat, & tms);
+  auto const * const end_tm = std::gmtime(&timing.t2);
+  assert(end_tm != nullptr);
+  auto const end_length = strftime(timing.endtime.data(), timing.endtime.size(), timeformat, end_tm);
   assert(end_length != 0);
   static_cast<void>(end_length);
 
