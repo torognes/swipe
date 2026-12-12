@@ -36,7 +36,6 @@
 #include <cstddef>  // std::size_t
 #include <cstdio>  // std::FILE
 #include <cstdlib>  // std::strtol
-#include <cstring>  // strlen
 #include <initializer_list>
 #include <iterator>  // std::back_inserter, std::next
 #include <string>
@@ -231,6 +230,18 @@ auto next_operation(char const * & cursor) -> AlignmentOperation
   return operation;
 }
 
+// function(operation) for each operation of an alignment string, in
+// order
+template <typename Function>
+auto for_each_operation(char const * const alignment, Function const & function) -> void
+{
+  auto const * cursor = alignment;
+  while ((*cursor) != 0)
+  {
+    function(next_operation(cursor));
+  }
+}
+
 }  // anonymous namespace
 
 auto aligned_hit(Parameters const & parameters, ScoreMatrix63 const & scores,
@@ -345,14 +356,10 @@ auto show_align(std::FILE * const out, AlignedHit const & hit) -> void
 {
   AlignmentLines lines(hit);
   
-  char const * p = hit.alignment;
-  auto const * e = std::next(hit.alignment, static_cast<std::ptrdiff_t>(strlen(hit.alignment)));
-  
-  while(p < e)
+  for_each_operation(hit.alignment, [&lines, out](AlignmentOperation const & operation) -> void
   {
-    auto const operation = next_operation(p);
     lines.putalignop(out, operation);
-  }
+  });
   
   lines.putalignop(out, {0, 1});
 }
@@ -366,11 +373,10 @@ auto whole_align(AlignedHit const & hit) -> WholeAlignment
   auto & dline = alignment.dline;
 
   long al = 0;
-  char const * p = hit.alignment;
-  while((*p) != 0)
+  for_each_operation(hit.alignment, [&al](AlignmentOperation const & operation) -> void
   {
-    al += next_operation(p).len;
-  }
+    al += operation.len;
+  });
 
   for (auto * line : {&qline, &aline, &dline})
   {
@@ -392,11 +398,8 @@ auto whole_align(AlignedHit const & hit) -> WholeAlignment
                    });
   };
   
-  p = hit.alignment;
-
-  while((*p) != 0)
+  for_each_operation(hit.alignment, [&](AlignmentOperation const & operation) -> void
   {
-    auto const operation = next_operation(p);
     char const op = operation.op;
     long const len = operation.len;
     
@@ -448,7 +451,7 @@ auto whole_align(AlignedHit const & hit) -> WholeAlignment
     {
       fatal("Illegal alignment string.");
     }
-  }
+  });
 
   return alignment;
 }
@@ -460,12 +463,8 @@ auto count_align(AlignedHit const & hit) -> AlignmentCounts
   long q_pos = hit.q_align_start;
   long d_pos = hit.d_align_start;
   
-  char const * p = hit.alignment;
-  auto const * e = std::next(hit.alignment, static_cast<std::ptrdiff_t>(strlen(hit.alignment)));
-
-  while(p < e)
+  for_each_operation(hit.alignment, [&](AlignmentOperation const & operation) -> void
   {
-    auto const operation = next_operation(p);
     char const op = operation.op;
     long const len = operation.len;
     
@@ -499,7 +498,7 @@ auto count_align(AlignedHit const & hit) -> AlignmentCounts
 	}
       }
     }
-  }
+  });
   return counts;
 }
 
