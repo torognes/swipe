@@ -353,12 +353,27 @@ auto is_known_gencode(long const code) -> bool
     (gencode_names[static_cast<std::size_t>(code - 1)] != nullptr);
 }
 
-}  // anonymous namespace
-
-auto args_init(int argc, char * const * argv) -> Parameters
+// the options of the command line, as parsed, before their defaults
+// and checks
+struct ParsedOptions
 {
   Parameters parameters;
+  // gap penalties not given on the command line take the default
+  // values of the score matrix or of the symbol type; a penalty of
+  // zero is a valid value (KI-6)
+  bool gapopen_given = false;
+  bool gapextend_given = false;
+  // the dump mode (-N), checked with the other options by
+  // check_parameters()
+  long dump_mode = 0;
+};
 
+// parse the command line; -h and --version print and exit, an unknown
+// option prints the usage and exits
+auto parse_options(int argc, char * const * argv) -> ParsedOptions
+{
+  ParsedOptions options;
+  auto & parameters = options.parameters;
   parameters.progname = argv[0];
 
   opterr = 1;
@@ -401,15 +416,6 @@ auto args_init(int argc, char * const * argv) -> Parameters
   }};
   
   int option_index = 0;
-
-  // gap penalties not given on the command line take the default
-  // values of the score matrix or of the symbol type; a penalty of
-  // zero is a valid value (KI-6)
-  auto gapopen_given = false;
-  auto gapextend_given = false;
-
-  // the dump mode (-N), checked with the other options below
-  long dump_mode = 0;
   
   while (true)
     {
@@ -468,7 +474,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	case 'E':
 	  /* gap extend */
 	  parameters.gapextend = parse_long(optarg, "Illegal gap penalties.");
-	  gapextend_given = true;
+	  options.gapextend_given = true;
 	  break;
 	  
 	case 'F':
@@ -482,7 +488,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	case 'G':
 	  /* gap open */
 	  parameters.gapopen = parse_long(optarg, "Illegal gap penalties.");
-	  gapopen_given = true;
+	  options.gapopen_given = true;
 	  break;
 	  
 	case 'h':
@@ -533,7 +539,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	  
 	case 'N':
 	  /* dump */
-	  dump_mode = parse_long(optarg, "Illegal dump mode.");
+	  options.dump_mode = parse_long(optarg, "Illegal dump mode.");
 	  break;
 	  
 	case 'o':
@@ -607,14 +613,22 @@ auto args_init(int argc, char * const * argv) -> Parameters
 	  break;
 	}
     }
-  
+
+  return options;
+}
+
+// the gap penalties and the score matrix not given on the command line
+// take their default values
+auto set_default_penalties(ParsedOptions & options) -> void
+{
+  auto & parameters = options.parameters;
   if (parameters.symtype == SymbolType::blastn)
   {
-    if (not gapopen_given)
+    if (not options.gapopen_given)
     {
       parameters.gapopen = default_blastn_gapopen;
     }
-    if (not gapextend_given)
+    if (not options.gapextend_given)
     {
       parameters.gapextend = default_blastn_gapextend;
     }
@@ -629,11 +643,11 @@ auto args_init(int argc, char * const * argv) -> Parameters
     auto const defaults = stats_getprefs(parameters.matrixname);
     if (defaults.found)
     {
-      if (not gapopen_given)
+      if (not options.gapopen_given)
       {
 	parameters.gapopen = defaults.penalties.open;
       }
-      if (not gapextend_given)
+      if (not options.gapextend_given)
       {
 	parameters.gapextend = defaults.penalties.extend;
       }
@@ -641,7 +655,7 @@ auto args_init(int argc, char * const * argv) -> Parameters
     else
     {
       // no default for this matrix: a penalty not given is zero
-      if ((not gapopen_given) && (not gapextend_given))
+      if ((not options.gapopen_given) && (not options.gapextend_given))
       {
 	fatal("Unknown score matrix. Gap penalties must be specified (-G and -E).");
       }
@@ -653,18 +667,23 @@ auto args_init(int argc, char * const * argv) -> Parameters
     {
       parameters.matrixname = default_sound_matrixname;
     }
-    if (not gapopen_given)
+    if (not options.gapopen_given)
     {
       parameters.gapopen = default_sound_gapopen;
     }
-    if (not gapextend_given)
+    if (not options.gapextend_given)
     {
       parameters.gapextend = default_sound_gapextend;
     }
   }
 
   parameters.gapopenextend = parameters.gapopen + parameters.gapextend;
+}
 
+// the values and combinations of the options (fatal error otherwise),
+// and the dump mode (-N) once checked
+auto check_parameters(Parameters & parameters, long const dump_mode) -> void
+{
   if (parameters.effdbsize < 0)
   {
     fatal("Illegal effective db size specified");
@@ -758,6 +777,14 @@ auto args_init(int argc, char * const * argv) -> Parameters
   {
     fatal("Illegal minimum expect value specified.");
   }
+}
 
-  return parameters;
+}  // anonymous namespace
+
+auto args_init(int argc, char * const * argv) -> Parameters
+{
+  auto options = parse_options(argc, argv);
+  set_default_penalties(options);
+  check_parameters(options.parameters, options.dump_mode);
+  return options.parameters;
 }
