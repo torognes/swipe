@@ -52,7 +52,7 @@
 #include <string>
 
 // the output of the parser (/dev/null); xml_putc() is the definition
-// that hits.cc provides to asnparse.cc
+// that hits/xml_print.cc provides to asnparse.cc
 FILE * sink = nullptr;
 
 namespace {
