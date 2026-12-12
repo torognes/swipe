@@ -223,8 +223,6 @@ auto search_63(Parameters const & parameters, ScoreMatrices const & matrices,
     auto const entry = unpack_entry(seqnosf);
 
     auto const sequence = blastdb::getsequence(*data.dbt.sequences, entry.seqno, entry.where, 0);
-    auto const * dbegin = sequence.begin();
-    auto const * dend = sequence.end();
 
     char const * q = nullptr;
     if (parameters.symtype == SymbolType::blastn)
@@ -236,14 +234,13 @@ auto search_63(Parameters const & parameters, ScoreMatrices const & matrices,
       q = work.query.aa[frame_index(qstrand, qframe)].seq;
     }
 
-    long const score = fullsw(dbegin,
-                        dend,
-                        q, 
-                        std::next(q, qlen),
-                        buffer_as<long>(data.hearray),
-                        matrices.score_63.data(),
-                        parameters.gapopenextend,
-                        parameters.gapextend);
+    auto const query_length = static_cast<std::size_t>(qlen);
+    assert(data.hearray.size() >= 2 * query_length * sizeof(long));
+    long const score = fullsw(View<char>(q, query_length),
+                              sequence,
+                              matrices.score_63,
+                              {parameters.gapopen, parameters.gapextend},
+                              Span<long>(buffer_as<long>(data.hearray), 2 * query_length));
 
     hits_enter(work.results, entry.seqno, score,
                reported_strands(parameters.symtype,
