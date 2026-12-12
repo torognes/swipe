@@ -331,6 +331,30 @@ auto parse_program(char const * const text) -> SymbolType
   return static_cast<SymbolType>(parse_long(text, "Illegal symbol type."));
 }
 
+// the query strands of -S: a name, else its number (1 to 3)
+auto parse_strands(char const * const text) -> QueryStrands
+{
+  struct Strands
+  {
+    char const * name;
+    QueryStrands strands;
+  };
+  static std::array<Strands, 3> const names {{
+      { "plus", QueryStrands::plus },
+      { "minus", QueryStrands::minus },
+      { "both", QueryStrands::both },
+  }};
+  auto const found = std::find_if(names.begin(), names.end(),
+                                  [text](Strands const & name) -> bool {
+                                    return std::strcmp(text, name.name) == 0;
+                                  });
+  if (found != names.end())
+  {
+    return found->strands;
+  }
+  return static_cast<QueryStrands>(parse_long(text, "Illegal query strands specified."));
+}
+
 
 // the effective database size accepts the real notation of blastall's
 // -z (e.g. 7.06e+06, GitHub #9), but must be a non-negative integer
@@ -569,22 +593,7 @@ auto parse_options(int argc, char * const * argv) -> ParsedOptions
 	  break;
 	  
 	case 'S':
-	  if (strcmp(optarg, "plus") == 0)
-	  {
-	    parameters.querystrands = QueryStrands::plus;
-	  }
-	  else if (strcmp(optarg, "minus") == 0)
-	  {
-	    parameters.querystrands = QueryStrands::minus;
-	  }
-	  else if (strcmp(optarg, "both") == 0)
-	  {
-	    parameters.querystrands = QueryStrands::both;
-	  }
-	  else
-	  {
-	    parameters.querystrands = static_cast<QueryStrands>(parse_long(optarg, "Illegal query strands specified."));
-	  }
+	  parameters.querystrands = parse_strands(optarg);
 	  break;
 
 	case 'u':
@@ -700,7 +709,13 @@ auto check_parameters(Parameters & parameters, long const dump_mode) -> void
     fatal("No database specified.");
   }
 
-  if (!((parameters.view == OutputFormat::plain) || (parameters.view == OutputFormat::blast_xml) || (parameters.view == OutputFormat::xml) || (parameters.view == OutputFormat::tabular) || (parameters.view == OutputFormat::tabular_with_comments) || (parameters.view == OutputFormat::paralign_xml)))
+  static std::array<OutputFormat, 6> const output_formats {{
+      OutputFormat::plain, OutputFormat::blast_xml, OutputFormat::xml,
+      OutputFormat::tabular, OutputFormat::tabular_with_comments,
+      OutputFormat::paralign_xml,
+  }};
+  if (std::find(output_formats.begin(), output_formats.end(), parameters.view) ==
+      output_formats.end())
   {
     fatal("Illegal view type.");
   }
