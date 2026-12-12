@@ -126,18 +126,23 @@ inline auto dprofile_shuffle7(BYTE * dprofile,
 }  // anonymous namespace
 
 
-auto search7_avx2(BYTE * * q_start,
-                  BYTE gap_open_penalty,
-                  BYTE gap_extend_penalty,
+auto search7_avx2(KernelQuery<BYTE> const & query,
                   BYTE const * score_matrix,
-                  BYTE * dprofile,
-                  BYTE * hearray,
+                  KernelBuffers<BYTE> const & buffers,
                   blastdb::SequenceReader & dbt,
-                  long sequences,
-                  long const * seqnos,
-                  long * scores,
-                  long qlen) -> void
+                  KernelBatch const & batch) -> void
 {
+  // the parameters, one by one
+  BYTE * * const q_start = query.profile;
+  BYTE const gap_open_penalty = query.gap_open;
+  BYTE const gap_extend_penalty = query.gap_extend;
+  BYTE * const dprofile = buffers.dprofile;
+  BYTE * const hearray = buffers.hearray;
+  long const sequences = static_cast<long>(batch.seqnos.size());
+  long const * const seqnos = batch.seqnos.data();
+  long * const scores = batch.scores.data();
+  long const qlen = query.length;
+
   auto * const hep = reinterpret_cast<v256_t*>(hearray);
   auto const * const * const qp = reinterpret_cast<v256_t const * const *>(q_start);
   std::array<BYTE const *, CHANNELS> d_begin {{}};

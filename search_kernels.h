@@ -34,166 +34,115 @@
 #ifndef SWIPE_SEARCH_KERNELS_H
 #define SWIPE_SEARCH_KERNELS_H
 
-#include "swipe.h"  // BYTE, WORD, blastdb::SequenceReader, blastdb::SequenceReaderPtr
+#include "swipe.h"  // BYTE, WORD, Span, View, blastdb::SequenceReader, blastdb::SequenceReaderPtr
+
+// the parameters of a kernel call, in three groups (cells: BYTE for the
+// 7-bit kernels, WORD for the 16-bit kernels)
+
+// the query side, the same for every database sequence of the call
+template <typename Cell>
+struct KernelQuery
+{
+  Cell * * profile;  // a row of the query score profile per query position (q_start)
+  long length;       // the query positions (qlen)
+  Cell gap_open;     // the penalty of the first position of a gap (open + extend)
+  Cell gap_extend;   // the penalty of each next position
+};
+
+// the work arrays of the calling thread
+template <typename Cell>
+struct KernelBuffers
+{
+  Cell * dprofile;  // the score profile of a block of database residues
+  Cell * hearray;   // the H and E scores of the query positions
+};
+
+// the database entries of the call, and their results (one per entry)
+struct KernelBatch
+{
+  View<long> seqnos;   // packed entries (sequence number, strand, frame)
+  Span<long> scores;
+  Span<long> bestpos;  // 16-bit kernels: the database end of the best cell (7-bit: empty)
+  Span<long> bestq;    // search16s: the query end of the best cell (otherwise: empty)
+};
 
 
-auto search7(BYTE * * q_start,
-	     BYTE gap_open_penalty,
-	     BYTE gap_extend_penalty,
-	     BYTE const * score_matrix,
-	     BYTE * dprofile,
-	     BYTE * hearray,
-	     blastdb::SequenceReader & dbt,
-	     long sequences,
-	     long const * seqnos,
-	     long * scores,
-	     long qlen) -> void;
+auto search7(KernelQuery<BYTE> const & query,
+             BYTE const * score_matrix,
+             KernelBuffers<BYTE> const & buffers,
+             blastdb::SequenceReader & dbt,
+             KernelBatch const & batch) -> void;
 
-auto search7_ssse3(BYTE * * q_start,
-		   BYTE gap_open_penalty,
-		   BYTE gap_extend_penalty,
-		   BYTE const * score_matrix,
-		   BYTE * dprofile,
-		   BYTE * hearray,
-		   blastdb::SequenceReader & dbt,
-		   long sequences,
-		   long const * seqnos,
-		   long * scores,
-		   long qlen) -> void;
+auto search7_ssse3(KernelQuery<BYTE> const & query,
+                   BYTE const * score_matrix,
+                   KernelBuffers<BYTE> const & buffers,
+                   blastdb::SequenceReader & dbt,
+                   KernelBatch const & batch) -> void;
 
-auto search7_avx2(BYTE * * q_start,
-		  BYTE gap_open_penalty,
-		  BYTE gap_extend_penalty,
-		  BYTE const * score_matrix,
-		  BYTE * dprofile,
-		  BYTE * hearray,
-		  blastdb::SequenceReader & dbt,
-		  long sequences,
-		  long const * seqnos,
-		  long * scores,
-		  long qlen) -> void;
+auto search7_avx2(KernelQuery<BYTE> const & query,
+                  BYTE const * score_matrix,
+                  KernelBuffers<BYTE> const & buffers,
+                  blastdb::SequenceReader & dbt,
+                  KernelBatch const & batch) -> void;
 
 // riscv64 with the V extension (arch/riscv64/search7_rvv.cc): the
 // score profile built from the transposed score matrix
-auto search7_rvv(BYTE * * q_start,
-		 BYTE gap_open_penalty,
-		 BYTE gap_extend_penalty,
-		 BYTE const * score_matrix,
-		 BYTE * dprofile,
-		 BYTE * hearray,
-		 blastdb::SequenceReader & dbt,
-		 long sequences,
-		 long const * seqnos,
-		 long * scores,
-		 long qlen) -> void;
+auto search7_rvv(KernelQuery<BYTE> const & query,
+                 BYTE const * score_matrix,
+                 KernelBuffers<BYTE> const & buffers,
+                 blastdb::SequenceReader & dbt,
+                 KernelBatch const & batch) -> void;
 
 // riscv64, VLEN >= 256 (arch/riscv64/search7_rvv.cc and
 // search16_rvv256.cc): 32-byte vectors, as the AVX2 kernels
-auto search7_rvv256(BYTE * * q_start,
-		    BYTE gap_open_penalty,
-		    BYTE gap_extend_penalty,
-		    BYTE const * score_matrix,
-		    BYTE * dprofile,
-		    BYTE * hearray,
-		    blastdb::SequenceReader & dbt,
-		    long sequences,
-		    long const * seqnos,
-		    long * scores,
-		    long qlen) -> void;
+auto search7_rvv256(KernelQuery<BYTE> const & query,
+                    BYTE const * score_matrix,
+                    KernelBuffers<BYTE> const & buffers,
+                    blastdb::SequenceReader & dbt,
+                    KernelBatch const & batch) -> void;
 
 // aarch64 (arch/aarch64/search7_neon.cc): the score profile built by
 // NEON table lookups in the transposed score matrix
-auto search7_neon(BYTE * * q_start,
-		  BYTE gap_open_penalty,
-		  BYTE gap_extend_penalty,
-		  BYTE const * score_matrix,
-		  BYTE * dprofile,
-		  BYTE * hearray,
-		  blastdb::SequenceReader & dbt,
-		  long sequences,
-		  long const * seqnos,
-		  long * scores,
-		  long qlen) -> void;
+auto search7_neon(KernelQuery<BYTE> const & query,
+                  BYTE const * score_matrix,
+                  KernelBuffers<BYTE> const & buffers,
+                  blastdb::SequenceReader & dbt,
+                  KernelBatch const & batch) -> void;
 
-auto search16_rvv256(WORD * * q_start,
-		     WORD gap_open_penalty,
-		     WORD gap_extend_penalty,
-		     WORD const * score_matrix,
-		     WORD * dprofile,
-		     WORD * hearray,
-		     blastdb::SequenceReader & dbt,
-		     long sequences,
-		     long const * seqnos,
-		     long * scores,
-		     long * bestpos,
-		     int qlen) -> void;
+auto search16_rvv256(KernelQuery<WORD> const & query,
+                     WORD const * score_matrix,
+                     KernelBuffers<WORD> const & buffers,
+                     blastdb::SequenceReader & dbt,
+                     KernelBatch const & batch) -> void;
 
-auto search16s_rvv256(WORD * * q_start,
-		      WORD gap_open_penalty,
-		      WORD gap_extend_penalty,
-		      WORD const * score_matrix,
-		      WORD * dprofile,
-		      WORD * hearray,
-		      blastdb::SequenceReaderPtr const * dbta,
-		      long sequences,
-		      long const * seqnos,
-		      long * scores,
-		      long * bestpos,
-		      long * bestq,
-		      int qlen) -> void;
+auto search16s_rvv256(KernelQuery<WORD> const & query,
+                      WORD const * score_matrix,
+                      KernelBuffers<WORD> const & buffers,
+                      blastdb::SequenceReaderPtr const * dbta,
+                      KernelBatch const & batch) -> void;
 
-auto search16(WORD * * q_start,
-	      WORD gap_open_penalty,
-	      WORD gap_extend_penalty,
-	      WORD const * score_matrix,
-	      WORD * dprofile,
-	      WORD * hearray,
-	      blastdb::SequenceReader & dbt,
-	      long sequences,
-	      long const * seqnos,
-	      long * scores,
-	      long * bestpos,
-	      int qlen) -> void;
+auto search16(KernelQuery<WORD> const & query,
+              WORD const * score_matrix,
+              KernelBuffers<WORD> const & buffers,
+              blastdb::SequenceReader & dbt,
+              KernelBatch const & batch) -> void;
 
-auto search16s(WORD * * q_start,
-	       WORD gap_open_penalty,
-	       WORD gap_extend_penalty,
-	       WORD const * score_matrix,
-	       WORD * dprofile,
-	       WORD * hearray,
-	       blastdb::SequenceReaderPtr const * dbta,
-	       long sequences,
-	       long const * seqnos,
-	       long * scores,
-	       long * bestpos,
-	       long * bestq,
-	       int qlen) -> void;
+auto search16s(KernelQuery<WORD> const & query,
+               WORD const * score_matrix,
+               KernelBuffers<WORD> const & buffers,
+               blastdb::SequenceReaderPtr const * dbta,
+               KernelBatch const & batch) -> void;
 
-auto search16_avx2(WORD * * q_start,
-		   WORD gap_open_penalty,
-		   WORD gap_extend_penalty,
-		   WORD const * score_matrix,
-		   WORD * dprofile,
-		   WORD * hearray,
-		   blastdb::SequenceReader & dbt,
-		   long sequences,
-		   long const * seqnos,
-		   long * scores,
-		   long * bestpos,
-		   int qlen) -> void;
+auto search16_avx2(KernelQuery<WORD> const & query,
+                   WORD const * score_matrix,
+                   KernelBuffers<WORD> const & buffers,
+                   blastdb::SequenceReader & dbt,
+                   KernelBatch const & batch) -> void;
 
-auto search16s_avx2(WORD * * q_start,
-		    WORD gap_open_penalty,
-		    WORD gap_extend_penalty,
-		    WORD const * score_matrix,
-		    WORD * dprofile,
-		    WORD * hearray,
-		    blastdb::SequenceReaderPtr const * dbta,
-		    long sequences,
-		    long const * seqnos,
-		    long * scores,
-		    long * bestpos,
-		    long * bestq,
-		    int qlen) -> void;
+auto search16s_avx2(KernelQuery<WORD> const & query,
+                    WORD const * score_matrix,
+                    KernelBuffers<WORD> const & buffers,
+                    blastdb::SequenceReaderPtr const * dbta,
+                    KernelBatch const & batch) -> void;
 
 #endif  // SWIPE_SEARCH_KERNELS_H

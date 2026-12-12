@@ -201,19 +201,16 @@ auto align_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
 	  
 	  // the 16-bit penalties are only used when they fit (KI-13:
 	  // otherwise no 16-bit result is accepted)
-	  search16s_dispatch(reinterpret_cast<WORD**>(qtable),
-			     static_cast<WORD>(parameters.gapopenextend),
-			     static_cast<WORD>(parameters.gapextend),
+	  search16s_dispatch({reinterpret_cast<WORD**>(qtable), qlen,
+			      static_cast<WORD>(parameters.gapopenextend),
+			      static_cast<WORD>(parameters.gapextend)},
 			     matrices,
-			     buffer_as<WORD>(data.dprofile),
-			     buffer_as<WORD>(data.hearray),
+			     {buffer_as<WORD>(data.dprofile), buffer_as<WORD>(data.hearray)},
 			     data.dbta.data(),
-			     static_cast<long>(data.start_count),
-			     data.start_list.data(),
-			     data.scores.data(),
-			     data.bestpos.data(),
-			     data.bestq.data(),
-			     static_cast<int>(qlen),
+			     {make_view(data.start_list).first(data.start_count),
+			      make_span(data.scores).first(data.start_count),
+			      make_span(data.bestpos).first(data.start_count),
+			      make_span(data.bestq).first(data.start_count)},
 			     work.kernel_bytes);
 	
 	  for (std::size_t i = 0; i < data.start_count; i++)

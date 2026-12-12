@@ -36,6 +36,7 @@
 #define SWIPE_ARCH_SEARCH_DISPATCH_H
 
 #include "swipe.h"  // BYTE, WORD, ScoreMatrices, blastdb::SequenceReader, blastdb::SequenceReaderPtr
+#include "search_kernels.h"  // KernelQuery, KernelBuffers, KernelBatch
 #include <cstddef>  // std::size_t
 
 
@@ -49,49 +50,28 @@
 auto kernel_vector_bytes(long longest_query, long threads) noexcept -> std::size_t;
 
 // 7-bit search, 4 database residues per block
-auto search7_dispatch(BYTE * * q_start,
-                      BYTE gap_open_penalty,
-                      BYTE gap_extend_penalty,
+auto search7_dispatch(KernelQuery<BYTE> const & query,
                       ScoreMatrices const & matrices,
-                      BYTE * dprofile,
-                      BYTE * hearray,
+                      KernelBuffers<BYTE> const & buffers,
                       blastdb::SequenceReader & dbt,
-                      long sequences,
-                      long const * seqnos,
-                      long * scores,
-                      long qlen,
+                      KernelBatch const & batch,
                       std::size_t kernel_bytes) -> void;
 
 // 16-bit search, 4 database residues per block, with the alignment end
-auto search16_dispatch(WORD * * q_start,
-                       WORD gap_open_penalty,
-                       WORD gap_extend_penalty,
+auto search16_dispatch(KernelQuery<WORD> const & query,
                        ScoreMatrices const & matrices,
-                       WORD * dprofile,
-                       WORD * hearray,
+                       KernelBuffers<WORD> const & buffers,
                        blastdb::SequenceReader & dbt,
-                       long sequences,
-                       long const * seqnos,
-                       long * scores,
-                       long * bestpos,
-                       int qlen,
+                       KernelBatch const & batch,
                        std::size_t kernel_bytes) -> void;
 
 // 16-bit search, 1 database residue per block, with the alignment end
 // on both sequences (the alignment threads)
-auto search16s_dispatch(WORD * * q_start,
-                        WORD gap_open_penalty,
-                        WORD gap_extend_penalty,
+auto search16s_dispatch(KernelQuery<WORD> const & query,
                         ScoreMatrices const & matrices,
-                        WORD * dprofile,
-                        WORD * hearray,
+                        KernelBuffers<WORD> const & buffers,
                         blastdb::SequenceReaderPtr const * dbta,
-                        long sequences,
-                        long const * seqnos,
-                        long * scores,
-                        long * bestpos,
-                        long * bestq,
-                        int qlen,
+                        KernelBatch const & batch,
                         std::size_t kernel_bytes) -> void;
 
 #endif  // SWIPE_ARCH_SEARCH_DISPATCH_H

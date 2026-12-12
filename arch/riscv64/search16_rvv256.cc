@@ -233,19 +233,24 @@ inline auto dprofile_build16(WORD * const dprofile,
 }  // anonymous namespace
 
 
-auto search16_rvv256(WORD * * const q_start,
-                     WORD const gap_open_penalty,
-                     WORD const gap_extend_penalty,
+auto search16_rvv256(KernelQuery<WORD> const & query,
                      WORD const * const score_matrix,
-                     WORD * const dprofile,
-                     WORD * const hearray,
+                     KernelBuffers<WORD> const & buffers,
                      blastdb::SequenceReader & dbt,
-                     long const sequences,
-                     long const * const seqnos,
-                     long * const scores,
-                     long * const bestpos,
-                     int const qlen) -> void
+                     KernelBatch const & batch) -> void
 {
+  // the parameters, one by one
+  WORD * * const q_start = query.profile;
+  WORD const gap_open_penalty = query.gap_open;
+  WORD const gap_extend_penalty = query.gap_extend;
+  WORD * const dprofile = buffers.dprofile;
+  WORD * const hearray = buffers.hearray;
+  long const sequences = static_cast<long>(batch.seqnos.size());
+  long const * const seqnos = batch.seqnos.data();
+  long * const scores = batch.scores.data();
+  long * const bestpos = batch.bestpos.data();
+  int const qlen = static_cast<int>(query.length);
+
   constexpr std::size_t CDEPTH = 4;
   assert(__riscv_vsetvlmax_e8m1() >= v256_bytes);
   auto * const hep = reinterpret_cast<v256_bytes_t *>(hearray);
@@ -410,20 +415,25 @@ auto search16_rvv256(WORD * * const q_start,
 }
 
 
-auto search16s_rvv256(WORD * * const q_start,
-                      WORD const gap_open_penalty,
-                      WORD const gap_extend_penalty,
+auto search16s_rvv256(KernelQuery<WORD> const & query,
                       WORD const * const score_matrix,
-                      WORD * const dprofile,
-                      WORD * const hearray,
+                      KernelBuffers<WORD> const & buffers,
                       blastdb::SequenceReaderPtr const * const dbta,
-                      long const sequences,
-                      long const * const seqnos,
-                      long * const scores,
-                      long * const bestpos,
-                      long * const bestq,
-                      int const qlen) -> void
+                      KernelBatch const & batch) -> void
 {
+  // the parameters, one by one
+  WORD * * const q_start = query.profile;
+  WORD const gap_open_penalty = query.gap_open;
+  WORD const gap_extend_penalty = query.gap_extend;
+  WORD * const dprofile = buffers.dprofile;
+  WORD * const hearray = buffers.hearray;
+  long const sequences = static_cast<long>(batch.seqnos.size());
+  long const * const seqnos = batch.seqnos.data();
+  long * const scores = batch.scores.data();
+  long * const bestpos = batch.bestpos.data();
+  long * const bestq = batch.bestq.data();
+  int const qlen = static_cast<int>(query.length);
+
   constexpr std::size_t CDEPTH = 1;
   assert(__riscv_vsetvlmax_e8m1() >= v256_bytes);
   auto * const hep = reinterpret_cast<v256_bytes_t *>(hearray);

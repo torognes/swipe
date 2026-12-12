@@ -165,19 +165,24 @@ inline auto lane_is_set(unsigned int const mask, std::size_t const c) -> bool
 }  // anonymous namespace
 
 
-auto search16_avx2(WORD * * q_start,
-                   WORD gap_open_penalty,
-                   WORD gap_extend_penalty,
+auto search16_avx2(KernelQuery<WORD> const & query,
                    WORD const * score_matrix,
-                   WORD * dprofile,
-                   WORD * hearray,
+                   KernelBuffers<WORD> const & buffers,
                    blastdb::SequenceReader & dbt,
-                   long sequences,
-                   long const * seqnos,
-                   long * scores,
-                   long * bestpos,
-                   int qlen) -> void
+                   KernelBatch const & batch) -> void
 {
+  // the parameters, one by one
+  WORD * * const q_start = query.profile;
+  WORD const gap_open_penalty = query.gap_open;
+  WORD const gap_extend_penalty = query.gap_extend;
+  WORD * const dprofile = buffers.dprofile;
+  WORD * const hearray = buffers.hearray;
+  long const sequences = static_cast<long>(batch.seqnos.size());
+  long const * const seqnos = batch.seqnos.data();
+  long * const scores = batch.scores.data();
+  long * const bestpos = batch.bestpos.data();
+  int const qlen = static_cast<int>(query.length);
+
   constexpr std::size_t CDEPTH = 4;
   auto * const hep = reinterpret_cast<v256_t*>(hearray);
   auto const * const * const qp = reinterpret_cast<v256_t const * const *>(q_start);
@@ -333,20 +338,25 @@ auto search16_avx2(WORD * * q_start,
 }
 
 
-auto search16s_avx2(WORD * * q_start,
-                    WORD gap_open_penalty,
-                    WORD gap_extend_penalty,
+auto search16s_avx2(KernelQuery<WORD> const & query,
                     WORD const * score_matrix,
-                    WORD * dprofile,
-                    WORD * hearray,
+                    KernelBuffers<WORD> const & buffers,
                     blastdb::SequenceReaderPtr const * dbta,
-                    long sequences,
-                    long const * seqnos,
-                    long * scores,
-                    long * bestpos,
-                    long * bestq,
-                    int qlen) -> void
+                    KernelBatch const & batch) -> void
 {
+  // the parameters, one by one
+  WORD * * const q_start = query.profile;
+  WORD const gap_open_penalty = query.gap_open;
+  WORD const gap_extend_penalty = query.gap_extend;
+  WORD * const dprofile = buffers.dprofile;
+  WORD * const hearray = buffers.hearray;
+  long const sequences = static_cast<long>(batch.seqnos.size());
+  long const * const seqnos = batch.seqnos.data();
+  long * const scores = batch.scores.data();
+  long * const bestpos = batch.bestpos.data();
+  long * const bestq = batch.bestq.data();
+  int const qlen = static_cast<int>(query.length);
+
   constexpr std::size_t CDEPTH = 1;
   auto * const hep = reinterpret_cast<v256_t*>(hearray);
   auto const * const * const qp = reinterpret_cast<v256_t const * const *>(q_start);
