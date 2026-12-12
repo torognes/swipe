@@ -32,12 +32,17 @@
 
 #include "swipe.h"
 #include "fatal_allocator.h"  // Buffer
+#include "span.h"  // Span
+#include "view.h"  // View
 #include <algorithm>  // std::find_if
 #include <array>
 #include <cassert>
 #include <cstddef>  // std::ptrdiff_t, std::size_t
 #include <cstdint>  // std::uintptr_t
+#include <functional>  // std::cref, std::ref
 #include <iterator>  // std::distance, std::next
+#include <thread>
+#include <vector>
 
 // the score profile of the SIMD kernels: 32 symbols x 64 bytes (4
 // database residues x 16 bytes of lanes)
@@ -124,6 +129,60 @@ inline auto next_bin_with_chunks(View<long> const chunks, std::size_t const firs
                                   chunks.end(),
                                   [](long const count) -> bool { return count != 0; });
   return static_cast<std::size_t>(std::distance(chunks.begin(), found));
+}
+
+// the bins of a work list: the items (sequences, or hits) and the
+// chunks left in each bin, the first bin with chunks left, and the
+// first item of the next chunk
+struct ChunkBins
+{
+  Span<long> items_left;
+  Span<long> chunks_left;
+  std::size_t & next_bin;
+  long & next_item;
+};
+
+// the next chunk of the bins, into chunk; false when no chunk is left
+// (called under the mutex of the work list)
+inline auto take_chunk(ChunkBins const & bins, WorkChunk & chunk) -> bool
+{
+  assert(bins.items_left.size() == bins.chunks_left.size());
+  if (bins.next_bin >= bins.chunks_left.size())
+  {
+    return false;
+  }
+  long const seqcount = bins.items_left[bins.next_bin];
+  long const chunks = bins.chunks_left[bins.next_bin];
+  long const chunksize = ((seqcount+chunks-1) / chunks);
+
+  chunk.first = bins.next_item;
+  chunk.last = bins.next_item + chunksize - 1;
+  bins.next_item += chunksize;
+
+  bins.items_left[bins.next_bin] -= chunksize;
+  bins.chunks_left[bins.next_bin]--;
+
+  bins.next_bin = next_bin_with_chunks(View<long>(bins.chunks_left.begin(), bins.chunks_left.size()),
+                                       bins.next_bin);
+  return true;
+}
+
+// the threads of a search or of an alignment: parameters.threads
+// threads run worker(parameters, matrices, work), and are joined
+template <typename Worker, typename Work>
+auto run_workers(Worker const worker, Parameters const & parameters,
+                 ScoreMatrices const & matrices, Work & work) -> void
+{
+  std::vector<std::thread> workers;
+  workers.reserve(static_cast<std::size_t>(parameters.threads));
+  for (long t = 0; t < parameters.threads; t++)
+  {
+    workers.emplace_back(worker, std::cref(parameters), std::cref(matrices), std::ref(work));
+  }
+  for (auto & worker_thread : workers)
+  {
+    worker_thread.join();
+  }
 }
 
 // the threads that share the work, and the channels of their kernel

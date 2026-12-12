@@ -33,11 +33,8 @@
 #include <array>
 #include <cassert>
 #include <cstddef>  // std::ptrdiff_t, std::size_t
-#include <functional>  // std::cref, std::ref
 #include <iterator>  // std::begin, std::end, std::next
 #include <mutex>  // std::mutex, std::lock_guard
-#include <thread>
-#include <vector>
 
 // anonymous namespace: limit visibility and usage to this translation unit
 namespace {
@@ -227,27 +224,10 @@ auto align_threads_init(Parameters const & parameters, AlignWork & work) -> void
 
 auto align_getwork(AlignWork & work, WorkChunk & chunk) -> bool
 {
-  bool status = false;
-
   std::lock_guard<std::mutex> const lock(work.mutex);
-  if (work.volnext < align_bins)
-  {
-    long const seqcount = work.volseqs[work.volnext];
-    long const chunks = work.volchunks[work.volnext];
-    long const chunksize = ((seqcount+chunks-1) / chunks);
-
-    chunk.first = work.alignedhits;
-    chunk.last = work.alignedhits + chunksize - 1;
-
-    work.alignedhits += chunksize;
-    status = true;
-
-    work.volseqs[work.volnext] -= chunksize;
-    work.volchunks[work.volnext]--;
-
-    work.volnext = next_bin_with_chunks(make_view(work.volchunks), work.volnext);
-  }
-  return status;
+  return take_chunk({make_span(work.volseqs), make_span(work.volchunks),
+                     work.volnext, work.alignedhits},
+                    chunk);
 }
 
 auto align_worker(Parameters const & parameters, ScoreMatrices const & matrices,
@@ -274,14 +254,5 @@ auto align_threads(Parameters const & parameters, ScoreMatrices const & matrices
   AlignWork work(database, query, results);
   align_threads_init(parameters, work);
 
-  std::vector<std::thread> workers;
-  workers.reserve(static_cast<std::size_t>(parameters.threads));
-  for (long t = 0; t < parameters.threads; t++)
-  {
-    workers.emplace_back(align_worker, std::cref(parameters), std::cref(matrices), std::ref(work));
-  }
-  for (auto & worker_thread : workers)
-  {
-    worker_thread.join();
-  }
+  run_workers(align_worker, parameters, matrices, work);
 }

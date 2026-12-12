@@ -34,11 +34,9 @@
 #include <cassert>
 #include <cmath>  // std::floor, std::sqrt
 #include <cstddef>  // std::ptrdiff_t, std::size_t
-#include <functional>  // std::cref, std::ref
 #include <iterator>  // std::distance, std::next
 #include <limits>
 #include <mutex>  // std::mutex, std::lock_guard
-#include <thread>
 #include <utility>  // std::move, std::swap
 #include <vector>
 
@@ -113,28 +111,14 @@ auto search_done(search_data & data) -> void
 
 auto search_getwork(SearchWork & work, WorkChunk & chunk) -> bool
 {
-  bool status = false;
   auto const volcount = work.volseqs.size();
-  
   std::lock_guard<std::mutex> const lock(work.mutex);
-  if (work.volnext < volcount)
-  {
-    long const seqcount = work.volseqs[work.volnext];
-    long const chunks = work.volchunks[work.volnext];
-    long const chunksize = ((seqcount+chunks-1) / chunks);
+  bool const status = take_chunk({make_span(work.volseqs), make_span(work.volchunks).first(volcount),
+                                  work.volnext, work.seqnext},
+                                 chunk);
 
-    chunk.first = work.seqnext;
-    chunk.last = work.seqnext + chunksize - 1;
-    work.seqnext += chunksize;
-    status = true;
+  //    fprintf(out, "Processing sequences %d to %d (%d sequences) in volume %ld.\n", chunk.first, chunk.last, chunk.last - chunk.first + 1, volnext);
 
-    //    fprintf(out, "Processing sequences %d to %d (%d sequences) in volume %ld.\n", chunk.first, chunk.last, chunk.last - chunk.first + 1, volnext);
-
-    work.volseqs[work.volnext] -= chunksize;
-    work.volchunks[work.volnext]--;
-
-    work.volnext = next_bin_with_chunks(make_view(work.volchunks).first(volcount), work.volnext);
-  }
   return status;
 }
 
@@ -585,14 +569,5 @@ auto run_threads(Parameters const & parameters, ScoreMatrices const & matrices,
                  QueryResults & results, SearchRun & run) -> void
 {
   SearchWork work(std::move(plan), database, query, results, run);
-  std::vector<std::thread> workers;
-  workers.reserve(static_cast<std::size_t>(parameters.threads));
-  for (long t = 0; t < parameters.threads; t++)
-  {
-    workers.emplace_back(worker, std::cref(parameters), std::cref(matrices), std::ref(work));
-  }
-  for (auto & worker_thread : workers)
-  {
-    worker_thread.join();
-  }
+  run_workers(worker, parameters, matrices, work);
 }
