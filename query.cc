@@ -418,6 +418,41 @@ auto revcompl(View<char> const sequence) -> Buffer<char>
   return rc_buffer;
 }
 
+namespace {
+
+// the amino acid of an ambiguous codon: aa, the amino acid so far ('-':
+// none yet), merged with x, the amino acid of one more of the codons it
+// stands for: the same amino acid, B (a mix of B, D and N), Z (a mix of
+// Z, E and Q), or X (any other mix)
+auto merge_amino_acids(char const aa, char const x) -> char
+{
+  if (aa == '-')
+  {
+    return x;
+  }
+  if (aa == x)
+  {
+    return aa;
+  }
+  auto const is_b_or_d_or_n = [](char const symbol) -> bool {
+    return (symbol == 'B') or (symbol == 'D') or (symbol == 'N');
+  };
+  auto const is_z_or_e_or_q = [](char const symbol) -> bool {
+    return (symbol == 'Z') or (symbol == 'E') or (symbol == 'Q');
+  };
+  if (is_b_or_d_or_n(aa) and is_b_or_d_or_n(x))
+  {
+    return 'B';
+  }
+  if (is_z_or_e_or_q(aa) and is_z_or_e_or_q(x))
+  {
+    return 'Z';
+  }
+  return 'X';
+}
+
+}  // anonymous namespace
+
 auto translation_table(long const tableno) -> std::array<char, translation_table_size>
 {
   /* initialize translation table */
@@ -442,39 +477,7 @@ auto translation_table(long const tableno) -> std::array<char, translation_table
 	      {
 		long const codon = (remap[static_cast<std::size_t>(i)] * bases * bases) + (remap[static_cast<std::size_t>(j)] * bases) + remap[static_cast<std::size_t>(k)];
 		char const x = code[static_cast<std::size_t>(tableno-1)][codon];
-		if (aa == '-')
-		{
-		  aa = x;
-		}
-		else if (aa == x)
-		{
-		}
-		else if ((aa == 'B') && ((x == 'D') || (x == 'N')))
-		{
-		}
-		else if ((aa == 'D') && ((x == 'B') || (x == 'N')))
-		{
-		  aa = 'B';
-		}
-		else if ((aa == 'N') && ((x == 'B') || (x == 'D')))
-		{
-		  aa = 'B';
-		}
-		else if ((aa == 'Z') && ((x == 'Q') || (x == 'E')))
-		{
-		}
-		else if ((aa == 'E') && ((x == 'Z') || (x == 'Q')))
-		{
-		  aa = 'Z';
-		}
-		else if ((aa == 'Q') && ((x == 'Z') || (x == 'E')))
-		{
-		  aa = 'Z';
-		}
-		else
-		{
-		  aa = 'X';
-		}
+		aa = merge_amino_acids(aa, x);
 	      }
 	    }
 	  }
