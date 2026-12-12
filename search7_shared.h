@@ -37,6 +37,7 @@
 #include "swipe.h"  // BYTE, channels_7, vector_bytes, blastdb::getsequence, entry_seqno, ...
 #include "arch/intrinsics_to_functions.h"  // v128_t, v_load, v_store, v_dup_i8
 #include "align_cells.h"  // Ops_7, align_cells(), GapVectors, No_mask, Mask
+#include "search_kernels.h"  // KernelQuery, KernelBuffers, KernelBatch
 #include "view.h"  // View
 #include <array>
 #include <cstddef>  // std::size_t
@@ -64,18 +65,23 @@ constexpr BYTE zero_score_7 = 0x80;
 // fills the score profile of a block
 template <typename BuildProfile>
 inline auto search7_blocks(BuildProfile const & build_profile,
-                           BYTE * * q_start,
-                           BYTE gap_open_penalty,
-                           BYTE gap_extend_penalty,
-                           BYTE const * score_matrix,
-                           BYTE * dprofile,
-                           BYTE * hearray,
+                           KernelQuery<BYTE> const & query,
+                           BYTE const * const score_matrix,
+                           KernelBuffers<BYTE> const & buffers,
                            blastdb::SequenceReader & dbt,
-                           long sequences,
-                           long const * seqnos,
-                           long * scores,
-                           long qlen) -> void
+                           KernelBatch const & batch) -> void
 {
+  // the parameters, one by one
+  BYTE * * const q_start = query.profile;
+  BYTE const gap_open_penalty = query.gap_open;
+  BYTE const gap_extend_penalty = query.gap_extend;
+  BYTE * const dprofile = buffers.dprofile;
+  BYTE * const hearray = buffers.hearray;
+  long const sequences = static_cast<long>(batch.seqnos.size());
+  long const * const seqnos = batch.seqnos.data();
+  long * const scores = batch.scores.data();
+  long const qlen = query.length;
+
   auto * const hep = as_v128(hearray);
   auto const * const * const qp = reinterpret_cast<v128_t const * const *>(q_start);
   std::array<BYTE const *, channels_7_sse> d_begin {{}};

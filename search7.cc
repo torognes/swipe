@@ -152,24 +152,11 @@ auto search7(KernelQuery<BYTE> const & query,
              blastdb::SequenceReader & dbt,
              KernelBatch const & batch) -> void
 {
-  // the parameters, one by one
-  BYTE * * const q_start = query.profile;
-  BYTE const gap_open_penalty = query.gap_open;
-  BYTE const gap_extend_penalty = query.gap_extend;
-  BYTE * const dprofile = buffers.dprofile;
-  BYTE * const hearray = buffers.hearray;
-  long const sequences = static_cast<long>(batch.seqnos.size());
-  long const * const seqnos = batch.seqnos.data();
-  long * const scores = batch.scores.data();
-  long const qlen = query.length;
-
   auto const build_profile = [](BYTE * const profile,
                                 BYTE const * const matrix,
                                 BYTE const * const dseq) -> void
   {
     dprofile_fill7(profile, matrix, dseq);
   };
-  search7_blocks(build_profile, q_start, gap_open_penalty, gap_extend_penalty,
-                 score_matrix, dprofile, hearray, dbt, sequences, seqnos,
-                 scores, qlen);
+  search7_blocks(build_profile, query, score_matrix, buffers, dbt, batch);
 }
