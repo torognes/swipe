@@ -25,7 +25,7 @@
 
 #include "swipe.h"
 #include "blastdb/alias.h"  // al_info_t, db_read_alias, get_path, addpath
-#include "blastdb/file.h"  // MemoryMap
+#include "blastdb/file.h"  // FileRegion
 #include "blastdb/volume.h"  // MappedFile, Volume, VolumeTable, uint32_bytes
 #include "blastdb/byte_load.h"  // load_uint32_be, load_uint64_be, load_uint64_host
 #include <algorithm>  // std::fill, std::max
@@ -38,7 +38,6 @@
 #include <memory>  // std::unique_ptr
 #include <string>
 #include <vector>
-#include <unistd.h>  // getpagesize (POSIX)
 
 /* http://selab.janelia.org/people/farrarm/blastdbfmtv4/blastdbfmt.html */
 
@@ -65,7 +64,7 @@ auto make_decompress_nt() -> std::array<unsigned int, byte_values>
 std::array<unsigned int, byte_values> const decompress_nt = make_decompress_nt();
 
 // the parts of the database in blastdb/
-using blastdb::MemoryMap;
+using blastdb::FileRegion;
 using blastdb::al_info_t;
 using blastdb::db_read_alias;
 using blastdb::get_path;
@@ -129,8 +128,8 @@ public:
   }
 
 private:
-  MemoryMap region_; // address in mem of mapped region (multiple of pagesize)
-  long offset_ = 0;  // offset in file of the mapped region
+  FileRegion region_;  // the bytes of the window, read from the file
+  long offset_ = 0;  // offset in file of the region
   // the database sequences whose entries the region holds (none
   // before the first map: last < first)
   long first_ = 0;
@@ -371,9 +370,7 @@ namespace {
 auto FileWindow::map(Database const & database, MappedFile const file,
                      long const firstseqno, long const lastseqno) -> void
 {
-  // unmap if some map exist
-  
-  region_.reset();
+  // the previous region is replaced by the read below
 
   long s1 = 0;
   long s2 = 0;
@@ -390,19 +387,16 @@ auto FileWindow::map(Database const & database, MappedFile const file,
 
   // find new map area
   
-  long const offset1 = v1->entry_start(file, s1);
-  long const offset2 = v1->entry_start(file, s2 + 1);
-  long const pagesize = getpagesize();
-  long const offset = offset1 - (offset1 % pagesize);
-  long const length = offset2 - offset;
+  long const offset = v1->entry_start(file, s1);
+  long const length = v1->entry_start(file, s2 + 1) - offset;
   
-  // map it
+  // read it
   
-  auto const mapped = region_.map(v1->descriptor(file), offset, length);
+  auto const is_read = region_.read(v1->file_name(file), offset, length);
   
   //  fprintf(stderr, "offset: %ld, length: %ld\n", offset, length);
 
-  if (not mapped)
+  if (not is_read)
   {
     fatal((file == MappedFile::sequences) ? "Unable to memory map sequence file."
                                           : "Unable to memory map header file.");

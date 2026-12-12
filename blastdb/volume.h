@@ -29,7 +29,7 @@
 #include "swipe.h"  // SymbolType, UINT32, fatal
 #include "blastdb/alias.h"  // al_info_t
 #include "blastdb/byte_load.h"  // load_uint32_be
-#include "blastdb/file.h"  // MemoryMap, ReadOnlyFile
+#include "blastdb/file.h"  // FileRegion
 #include <array>
 #include <cassert>
 #include <climits>  // CHAR_BIT
@@ -74,10 +74,10 @@ public:
   {
     return offset_entry(offset_amb, s);
   }
-  // the sequence or header file, open
-  auto descriptor(MappedFile const file) const -> int
+  // the name of the sequence or header file
+  auto file_name(MappedFile const file) const -> std::string const &
   {
-    return (file == MappedFile::sequences) ? fd_xsq.descriptor() : fd_xhr.descriptor();
+    return (file == MappedFile::sequences) ? name_xsq : name_xhr;
   }
   // the name of the sequence file (error messages)
   auto sequence_file_name() const -> std::string const &
@@ -133,19 +133,16 @@ private:
   long offset_xsq = 0;
   long offset_amb = 0;
 
-  ReadOnlyFile fd_xin; // entire mapped
-  ReadOnlyFile fd_xsq; // partially mapped
-  ReadOnlyFile fd_xhr; // open for normal read
-  ReadOnlyFile fd_msk; // mapped
-
   long len_xsq = 0;
   long len_xhr = 0;
   std::string name_xsq;  // for the error messages of blastdb::getsequence()
   std::string name_xin;  // for the error messages of open()
   std::string name_xhr;
 
-  MemoryMap xin_map; // mapped address of xin file
-  MemoryMap msk_map;
+  // the index and mask files, read whole (the sequence and header
+  // files are read by windows: FileWindow, blastdb/database.cc)
+  FileRegion xin_region;
+  FileRegion msk_region;
 
 };
 
@@ -235,7 +232,7 @@ private:
 // mask of check_inclusion())
 inline auto Volume::offset_entry(long const table, long const index) const -> long
 {
-  return load_uint32_be(std::next(xin_map.data(), table + (uint32_bytes * index)));
+  return load_uint32_be(std::next(xin_region.data(), table + (uint32_bytes * index)));
 }
 
 inline auto Volume::is_member(long const s) const -> bool
@@ -248,7 +245,7 @@ inline auto Volume::is_member(long const s) const -> bool
   long const bitno = s & (CHAR_BIT - 1);
   // the membership bits follow a 32-bit field, most significant
   // bit first
-  long const byte = static_cast<unsigned char>(*std::next(msk_map.data(), uint32_bytes + byteno));
+  long const byte = static_cast<unsigned char>(*std::next(msk_region.data(), uint32_bytes + byteno));
   return ((byte >> (CHAR_BIT - 1 - bitno)) & 1) != 0;
 }
 

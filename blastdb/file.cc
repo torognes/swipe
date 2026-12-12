@@ -24,53 +24,73 @@
 */
 
 #include "blastdb/file.h"
+#include <cassert>
 #include <cstddef>  // std::size_t
+#include <cstdio>  // std::fclose, std::fopen, std::fread, std::fseek, std::ftell, SEEK_END, SEEK_SET
 #include <string>
-#include <fcntl.h>  // open, O_RDONLY (POSIX)
-#include <sys/mman.h>  // mmap, munmap, MAP_FAILED, MAP_SHARED, PROT_READ (POSIX)
-#include <unistd.h>  // close, lseek (POSIX)
 
-auto blastdb::MemoryMap::map(int const fd, long const offset, long const length) -> bool
+auto blastdb::file_size(std::string const & name) -> long
 {
-  reset();
-  void * const address = mmap(nullptr, static_cast<std::size_t>(length),
-                              PROT_READ, MAP_SHARED, fd, offset);
-  if (address == MAP_FAILED)
+  auto * const file = std::fopen(name.c_str(), "rb");
+  if (file == nullptr)
+  {
+    return -1;
+  }
+  long size = -1;
+  if (std::fseek(file, 0, SEEK_END) == 0)
+  {
+    size = std::ftell(file);
+  }
+  static_cast<void>(std::fclose(file));  // a file read only
+  return size;
+}
+
+auto blastdb::FileRegion::read(std::string const & name, long const offset,
+                               long const length) -> bool
+{
+  assert(offset >= 0);
+  assert(length >= 0);
+  length_ = 0;
+  if ((file_ == nullptr) or (name != name_))
+  {
+    close();
+    file_ = std::fopen(name.c_str(), "rb");
+    if (file_ == nullptr)
+    {
+      return false;
+    }
+    name_ = name;
+  }
+  auto const bytes = static_cast<std::size_t>(length);
+  if (buffer_.size() < bytes)
+  {
+    buffer_.resize(bytes);
+  }
+  if (std::fseek(file_, offset, SEEK_SET) != 0)
   {
     return false;
   }
-  address_ = static_cast<char *>(address);
+  if (std::fread(buffer_.data(), 1, bytes, file_) != bytes)
+  {
+    return false;
+  }
   length_ = length;
   return true;
 }
 
-auto blastdb::MemoryMap::reset() noexcept -> void
+auto blastdb::FileRegion::close() noexcept -> void
 {
-  if (address_ != nullptr)
+  if (file_ != nullptr)
   {
-    munmap(address_, static_cast<std::size_t>(length_));
-    address_ = nullptr;
-    length_ = 0;
+    static_cast<void>(std::fclose(file_));  // a file read only
+    file_ = nullptr;
+    name_.clear();
   }
 }
 
-auto blastdb::ReadOnlyFile::open(std::string const & name) -> bool
+auto blastdb::FileRegion::reset() noexcept -> void
 {
-  reset();
-  descriptor_ = ::open(name.c_str(), O_RDONLY);
-  return descriptor_ >= 0;
-}
-
-auto blastdb::ReadOnlyFile::reset() noexcept -> void
-{
-  if (descriptor_ >= 0)
-  {
-    static_cast<void>(::close(descriptor_));  // a file read only
-    descriptor_ = -1;
-  }
-}
-
-auto blastdb::ReadOnlyFile::size() const -> long
-{
-  return lseek(descriptor_, 0, SEEK_END);
+  close();
+  Buffer<char>().swap(buffer_);
+  length_ = 0;
 }

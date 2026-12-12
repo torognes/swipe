@@ -26,34 +26,46 @@
 #ifndef SWIPE_BLASTDB_FILE_H
 #define SWIPE_BLASTDB_FILE_H
 
+#include "fatal_allocator.h"  // Buffer
+#include <cstdio>  // std::FILE
 #include <string>
 
 namespace blastdb {
 
-// a read-only memory mapping of (a region of) a file, unmapped by
-// reset() or by the destructor
-class MemoryMap
+// the length of a file in bytes, or -1 when it cannot be opened
+// (std::fopen, std::fseek and std::ftell: portable C++11)
+auto file_size(std::string const & name) -> long;
+
+// a region of a file, read into memory (portable C++11; it replaces
+// mmap() (POSIX), and searches are as fast or faster with it);
+// the file stays open between reads in the same file, and the buffer
+// is reused (it grows, never shrinks), until reset() or the destructor
+class FileRegion
 {
 public:
-  MemoryMap() = default;
-  MemoryMap(MemoryMap const &) = delete;
-  MemoryMap(MemoryMap &&) = delete;
-  auto operator=(MemoryMap const &) -> MemoryMap & = delete;
-  auto operator=(MemoryMap &&) -> MemoryMap & = delete;
-  ~MemoryMap()
+  FileRegion() = default;
+  FileRegion(FileRegion const &) = delete;
+  FileRegion(FileRegion &&) = delete;
+  auto operator=(FileRegion const &) -> FileRegion & = delete;
+  auto operator=(FileRegion &&) -> FileRegion & = delete;
+  ~FileRegion()
   {
-    reset();
+    close();
   }
 
-  // maps length bytes of the file fd from offset (a multiple of the
-  // page size); false when mmap() fails (the previous map is released)
-  auto map(int fd, long offset, long length) -> bool;
+  // read length bytes of the file name from offset; false when the file
+  // cannot be opened or read (the previous region is lost)
+  auto read(std::string const & name, long offset, long length) -> bool;
 
+  // close the file (the region stays readable)
+  auto close() noexcept -> void;
+
+  // close the file and release the region
   auto reset() noexcept -> void;
 
-  auto data() const noexcept -> char *
+  auto data() const noexcept -> char const *
   {
-    return address_;
+    return buffer_.data();
   }
 
   auto size() const noexcept -> long
@@ -62,39 +74,10 @@ public:
   }
 
 private:
-  char * address_ = nullptr;
+  std::FILE * file_ = nullptr;
+  std::string name_;  // the file open
+  Buffer<char> buffer_;
   long length_ = 0;
-};
-
-// a file opened read-only, closed by reset() or by the destructor
-class ReadOnlyFile
-{
-public:
-  ReadOnlyFile() = default;
-  ReadOnlyFile(ReadOnlyFile const &) = delete;
-  ReadOnlyFile(ReadOnlyFile &&) = delete;
-  auto operator=(ReadOnlyFile const &) -> ReadOnlyFile & = delete;
-  auto operator=(ReadOnlyFile &&) -> ReadOnlyFile & = delete;
-  ~ReadOnlyFile()
-  {
-    reset();
-  }
-
-  // false when open() fails (the previous file is closed)
-  auto open(std::string const & name) -> bool;
-
-  auto reset() noexcept -> void;
-
-  auto descriptor() const noexcept -> int
-  {
-    return descriptor_;
-  }
-
-  // the length of the file, in bytes
-  auto size() const -> long;
-
-private:
-  int descriptor_ = -1;
 };
 
 }  // namespace blastdb
