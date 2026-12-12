@@ -26,11 +26,12 @@
 #include "blastdb/file.h"
 #include <cassert>
 #include <cstddef>  // std::size_t
+#include <cstdint>  // std::int64_t
 #include <fstream>  // std::ifstream
 #include <ios>  // std::ios, std::streamoff, std::streamsize
 #include <string>
 
-auto blastdb::file_size(std::string const & name) -> long
+auto blastdb::file_size(std::string const & name) -> std::int64_t
 {
   std::ifstream file(name, std::ios::binary);
   if (not file.is_open())
@@ -42,11 +43,11 @@ auto blastdb::file_size(std::string const & name) -> long
     return -1;
   }
   auto const size = static_cast<std::streamoff>(file.tellg());
-  return (size < 0) ? -1 : static_cast<long>(size);
+  return (size < 0) ? -1 : static_cast<std::int64_t>(size);
 }
 
-auto blastdb::FileRegion::read(std::string const & name, long const offset,
-                               long const length) -> bool
+auto blastdb::FileRegion::read(std::string const & name, std::int64_t const offset,
+                               std::int64_t const length) -> bool
 {
   assert(offset >= 0);
   assert(length >= 0);

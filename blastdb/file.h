@@ -27,6 +27,7 @@
 #define SWIPE_BLASTDB_FILE_H
 
 #include "fatal_allocator.h"  // Buffer
+#include <cstdint>  // std::int64_t
 #include <fstream>  // std::ifstream
 #include <string>
 
@@ -34,7 +35,7 @@ namespace blastdb {
 
 // the length of a file in bytes, or -1 when it cannot be opened
 // (std::ifstream: portable C++11, 64-bit lengths)
-auto file_size(std::string const & name) -> long;
+auto file_size(std::string const & name) -> std::int64_t;
 
 // a region of a file, read into memory (portable C++11; it replaces
 // mmap() (POSIX), and searches are as fast or faster with it);
@@ -52,7 +53,7 @@ public:
 
   // read length bytes of the file name from offset; false when the file
   // cannot be opened or read (the previous region is lost)
-  auto read(std::string const & name, long offset, long length) -> bool;
+  auto read(std::string const & name, std::int64_t offset, std::int64_t length) -> bool;
 
   // close the file (the region stays readable)
   auto close() noexcept -> void;
@@ -65,7 +66,7 @@ public:
     return buffer_.data();
   }
 
-  auto size() const noexcept -> long
+  auto size() const noexcept -> std::int64_t
   {
     return length_;
   }
@@ -76,9 +77,9 @@ private:
   // the position of the stream after the last read: a read that
   // starts there needs no seekg(), which would discard the buffer of
   // the stream (a system call per read when reading in order, -N)
-  long position_ = -1;
+  std::int64_t position_ = -1;
   Buffer<char> buffer_;
-  long length_ = 0;
+  std::int64_t length_ = 0;
 };
 
 }  // namespace blastdb
