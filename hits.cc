@@ -153,6 +153,45 @@ auto threshold_to_long(double const value) -> long
   return static_cast<long>(value);
 }
 
+// the search space of a query of qlen residues against a database of
+// db_length residues (or -z effdbsize, when set) and seqcount
+// sequences, with the length adjustment, from the Karlin-Altschul
+// parameters of statistics (statistics.available)
+auto set_search_space(Statistics & statistics, long const qlen,
+                      std::int64_t const db_length, std::int64_t const seqcount,
+                      std::int64_t const effdbsize) -> void
+{
+  assert(statistics.available);
+  statistics.logK = log(statistics.K);
+  statistics.lambda_d_log2 = statistics.lambda / ln_2;
+  statistics.logK_d_log2 = statistics.logK / ln_2;
+
+  std::int64_t dlen = 0;
+  if (effdbsize > 0)
+  {
+    dlen = effdbsize;
+  }
+  else
+  {
+    dlen = db_length;
+  }
+
+  int const lenadj = length_adjustment(statistics.K, statistics.logK, statistics.alpha / statistics.lambda, statistics.beta,
+                                       qlen, dlen, seqcount);
+
+  //      fprintf(out, "lenadj: %d\n", lenadj);
+
+  std::int64_t const m = qlen - lenadj;
+
+  std::int64_t const n = (effdbsize > 0)
+    ? effdbsize
+    : effective_db_length(dlen, seqcount, lenadj);
+
+  statistics.Kmn = statistics.K * static_cast<double>(m) * static_cast<double>(n);
+  statistics.length_adjustment = lenadj;
+  statistics.search_space = static_cast<double>(m) * static_cast<double>(n);
+}
+
 }  // anonymous namespace
 
 auto QueryResultsDelete::operator()(QueryResults * const results) const noexcept -> void
@@ -337,36 +376,8 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
 	      lambda, K, H, alpha, beta);
       */
 
-      statistics.logK = log(statistics.K);
-      statistics.lambda_d_log2 = statistics.lambda / ln_2;
-      statistics.logK_d_log2 = statistics.logK / ln_2;
-      
       long const qlen = query.nt[0].len;
-
-      std::int64_t dlen = 0;
-      if (parameters.effdbsize > 0)
-      {
-	dlen = parameters.effdbsize;
-      }
-      else
-      {
-	dlen = symcount;
-      }
-
-      int const lenadj = length_adjustment(statistics.K, statistics.logK, statistics.alpha / statistics.lambda, statistics.beta,
-					   qlen, dlen, seqcount);
-    
-      //      fprintf(out, "lenadj: %d\n", lenadj);
-
-      std::int64_t const m = qlen - lenadj;
-
-      std::int64_t const n = (parameters.effdbsize > 0)
-	? parameters.effdbsize
-	: effective_db_length(dlen, seqcount, lenadj);
-
-      statistics.Kmn = statistics.K * static_cast<double>(m) * static_cast<double>(n);
-      statistics.length_adjustment = lenadj;
-      statistics.search_space = static_cast<double>(m) * static_cast<double>(n);
+      set_search_space(statistics, qlen, symcount, seqcount, parameters.effdbsize);
     }
   }
   else if (parameters.symtype != SymbolType::sound)
@@ -384,46 +395,14 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
 
     if (statistics.available)
     {
-      
-      statistics.logK = log(statistics.K);
-      statistics.lambda_d_log2 = statistics.lambda / ln_2;
-      statistics.logK_d_log2 = statistics.logK / ln_2;
-      
       long qlen = query.aa[0].len;
       if (query_is_translated(parameters.symtype))
       {
 	qlen = query.nt[0].len / codon_length;
       }
 
-      std::int64_t dlen = 0;
-      if (parameters.effdbsize > 0)
-      {
-	dlen = parameters.effdbsize;
-      }
-      else
-      {
-	if (database_is_translated(parameters.symtype))
-	{
-	  dlen = symcount / codon_length;
-	}
-	else
-	{
-	  dlen = symcount;
-	}
-      }
-
-      int const lenadj = length_adjustment(statistics.K, statistics.logK, statistics.alpha / statistics.lambda, statistics.beta,
-					   qlen, dlen, seqcount);
-
-      std::int64_t const m = qlen - lenadj;
-
-      std::int64_t const n = (parameters.effdbsize > 0)
-	? parameters.effdbsize
-	: effective_db_length(dlen, seqcount, lenadj);
-
-      statistics.Kmn = statistics.K * static_cast<double>(m) * static_cast<double>(n);
-      statistics.length_adjustment = lenadj;
-      statistics.search_space = static_cast<double>(m) * static_cast<double>(n);
+      auto const db_length = database_is_translated(parameters.symtype) ? (symcount / codon_length) : symcount;
+      set_search_space(statistics, qlen, db_length, seqcount, parameters.effdbsize);
     }
   }
   statistics.db_sequences = seqcount;
