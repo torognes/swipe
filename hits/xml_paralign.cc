@@ -122,6 +122,60 @@ auto hits_defline_split(char const * defline) -> DeflineParts
   return parts;
 }
 
+// the hit lists of the output: the short version (one line per hit)
+// and the long version (with the alignments)
+enum struct HitVersion : long { short_version, long_version };
+
+// the links of a defline to the NCBI database ncbidb, shown as
+// ncbiopt: by gi (when the defline has one), and by its identifier, in
+// <shortVersionLink> or <longVersionLink> elements
+auto print_links(std::FILE * const out, HitVersion const version,
+                 DeflineParts const & parts,
+                 char const * const ncbidb, char const * const ncbiopt) -> void
+{
+  auto const is_short = (version == HitVersion::short_version);
+  std::string const link = is_short ? "shortVersionLink" : "longVersionLink";
+  std::string const indent = is_short ? "\t\t\t\t" : "\t\t\t\t\t";
+  std::string const open_link = indent + "<" + link + ">\n";
+  std::string const close_link = indent + "</" + link + ">\n";
+  std::string const open_destination = indent + "\t<" + link + "Destination>";
+  std::string const close_destination = "</" + link + "Destination>\n";
+  std::string const open_text = indent + "\t<" + link + "Text>";
+  std::string const close_text = "</" + link + "Text>\n";
+
+  if (parts.gi != 0)
+  {
+    fprint(out, as_c_string(open_link));
+    fprint(out, as_c_string(open_destination));
+    fprint(out, "http://www.ncbi.nlm.nih.gov/entrez/query.fcgi?cmd=Retrieve&amp;db=");
+    fprint(out, as_c_string(ncbidb));
+    fprint(out, "&amp;list_uids=");
+    fprint_integer(out, parts.gi);
+    fprint(out, "&amp;dopt=");
+    fprint(out, as_c_string(ncbiopt));
+    fprint(out, as_c_string(close_destination));
+    fprint(out, as_c_string(open_text));
+    fprint(out, "gi|");
+    fprint_integer(out, parts.gi);
+    fprint(out, as_c_string(close_text));
+    fprint(out, as_c_string(close_link));
+  }
+
+  fprint(out, as_c_string(open_link));
+  fprint(out, as_c_string(open_destination));
+  fprint(out, "http://www.ncbi.nlm.nih.gov/entrez/query.fcgi?cmd=Search&amp;db=");
+  fprint(out, as_c_string(ncbidb));
+  fprint(out, "&amp;term=");
+  xml_print(out, parts.link);
+  fprint(out, "&amp;doptcmdl=");
+  fprint(out, as_c_string(ncbiopt));
+  fprint(out, as_c_string(close_destination));
+  fprint(out, as_c_string(open_text));
+  xml_print(out, parts.link);
+  fprint(out, as_c_string(close_text));
+  fprint(out, as_c_string(close_link));
+}
+
 }  // anonymous namespace
 
 auto hits_show_begin_xml_paralign(std::FILE * const out) -> void
@@ -382,33 +436,7 @@ auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters
     fprint(out, "\t\t\t\t<shortVersionAnchor>");
     fprint(out, make_view(anchor));
     fprint(out, "</shortVersionAnchor>\n");
-    if (parts.gi != 0)
-      {
-    fprint(out, "\t\t\t\t<shortVersionLink>\n");
-    fprint(out, "\t\t\t\t\t<shortVersionLinkDestination>http://www.ncbi.nlm.nih.gov/entrez/query.fcgi?cmd=Retrieve&amp;db=");
-    fprint(out, as_c_string(ncbidb));
-    fprint(out, "&amp;list_uids=");
-    fprint_integer(out, parts.gi);
-    fprint(out, "&amp;dopt=");
-    fprint(out, as_c_string(ncbiopt));
-    fprint(out, "</shortVersionLinkDestination>\n");
-    fprint(out, "\t\t\t\t\t<shortVersionLinkText>gi|");
-    fprint_integer(out, parts.gi);
-    fprint(out, "</shortVersionLinkText>\n");
-    fprint(out, "\t\t\t\t</shortVersionLink>\n");
-      }
-    fprint(out, "\t\t\t\t<shortVersionLink>\n");
-    fprint(out, "\t\t\t\t\t<shortVersionLinkDestination>http://www.ncbi.nlm.nih.gov/entrez/query.fcgi?cmd=Search&amp;db=");
-    fprint(out, as_c_string(ncbidb));
-    fprint(out, "&amp;term=");
-    xml_print(out, parts.link);
-    fprint(out, "&amp;doptcmdl=");
-    fprint(out, as_c_string(ncbiopt));
-    fprint(out, "</shortVersionLinkDestination>\n");
-    fprint(out, "\t\t\t\t\t<shortVersionLinkText>");
-    xml_print(out, parts.link);
-    fprint(out, "</shortVersionLinkText>\n");
-    fprint(out, "\t\t\t\t</shortVersionLink>\n");
+    print_links(out, HitVersion::short_version, parts, ncbidb, ncbiopt);
     fprint(out, "\t\t\t\t<shortVersionName>");
     xml_print(out, parts.rest, short_name_length);
     fprint(out, "</shortVersionName>\n");
@@ -468,36 +496,7 @@ auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters
       for (auto const & defline : deflinetable)
       {
 	auto const parts = hits_defline_split(defline.c_str());
-  
-        if (parts.gi != 0)
-	{
-          fprint(out, "\t\t\t\t\t<longVersionLink>\n");
-	  fprint(out, "\t\t\t\t\t\t<longVersionLinkDestination>http://www.ncbi.nlm.nih.gov/entrez/query.fcgi?cmd=Retrieve&amp;db=");
-	  fprint(out, as_c_string(ncbidb));
-	  fprint(out, "&amp;list_uids=");
-	  fprint_integer(out, parts.gi);
-	  fprint(out, "&amp;dopt=");
-	  fprint(out, as_c_string(ncbiopt));
-	  fprint(out, "</longVersionLinkDestination>\n");
-	  fprint(out, "\t\t\t\t\t\t<longVersionLinkText>gi|");
-	  fprint_integer(out, parts.gi);
-	  fprint(out, "</longVersionLinkText>\n");
-	  fprint(out, "\t\t\t\t\t</longVersionLink>\n");
-	}
-      
-	fprint(out, "\t\t\t\t\t<longVersionLink>\n");
-	fprint(out, "\t\t\t\t\t\t<longVersionLinkDestination>http://www.ncbi.nlm.nih.gov/entrez/query.fcgi?cmd=Search&amp;db=");
-	fprint(out, as_c_string(ncbidb));
-	fprint(out, "&amp;term=");
-	xml_print(out, parts.link);
-	fprint(out, "&amp;doptcmdl=");
-	fprint(out, as_c_string(ncbiopt));
-	fprint(out, "</longVersionLinkDestination>\n");
-	fprint(out, "\t\t\t\t\t\t<longVersionLinkText>");
-	xml_print(out, parts.link);
-	fprint(out, "</longVersionLinkText>\n");
-	fprint(out, "\t\t\t\t\t</longVersionLink>\n");
-      
+	print_links(out, HitVersion::long_version, parts, ncbidb, ncbiopt);
 	fprint(out, "\t\t\t\t\t<longVersionName>");
 	xml_print(out, parts.rest);
 	fprint(out, "</longVersionName>\n");
