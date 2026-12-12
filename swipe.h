@@ -495,8 +495,12 @@ struct TaxidFilter
 {
   // true when the taxid passes the filter (always, without -x)
   auto check(long taxid) const -> bool;
-  // true with -x
-  auto is_active() const -> bool;
+  // true with -x (inline: called for every database sequence by
+  // blastdb::check_inclusion())
+  auto is_active() const -> bool
+  {
+    return not bitmap_.empty();
+  }
   // the taxids of the file, separated by white space (fatal error
   // when the file cannot be opened or holds an illegal taxid)
   auto read(char const * filename) -> void;

@@ -113,16 +113,11 @@ auto free_listed_blocks() -> void
 }  // namespace
 
 // TaxidFilter is defined in taxid_filter.cc, not linked here: its members
-// are defined by the harness. Every taxid passes (swipe without -x),
+// (but is_active(), inline in swipe.h) are defined by the harness. Every taxid passes (swipe without -x),
 // or one in two (with -x: read() makes the filter active)
 auto TaxidFilter::check(long const taxid) const -> bool
 {
   return (not is_active()) or ((taxid % 2) != 0);
-}
-
-auto TaxidFilter::is_active() const -> bool
-{
-  return not bitmap_.empty();
 }
 
 auto TaxidFilter::read(char const * /* filename */) -> void

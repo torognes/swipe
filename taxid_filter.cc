@@ -49,11 +49,6 @@ auto TaxidFilter::check(long taxid) const -> bool
   return true;
 }
 
-auto TaxidFilter::is_active() const -> bool
-{
-  return not bitmap_.empty();
-}
-
 // NCBI taxids are below 2^31; values above would also make the taxid
 // bitmap huge (KI-25)
 constexpr unsigned long max_taxid = (1UL << 31) - 1;
