@@ -35,16 +35,6 @@
 // vectors), else SSSE3 for the 7-bit profile (pshufb, which reads the
 // transposed score matrix), else SSE2 (16-byte vectors)
 
-namespace {
-
-// the 16-bit score matrix, as the 16-bit kernels read it
-auto matrix_16(ScoreMatrices const & matrices) noexcept -> WORD const *
-{
-  return reinterpret_cast<WORD const *>(matrices.score_16.data());
-}
-
-}  // anonymous namespace
-
 
 // whatever the query and the threads
 auto kernel_vector_bytes(long /* longest_query */, long /* threads */) noexcept -> std::size_t
@@ -63,17 +53,17 @@ auto search7_dispatch(KernelQuery<BYTE> const & query,
   if (kernel_bytes == vector_bytes_avx2)
   {
     assert(cpu_features.avx2);
-    search7_avx2(query, reinterpret_cast<BYTE const *>(matrices.score_7t.data()),
+    search7_avx2(query, matrices.score_7t.data(),
                  buffers, dbt, batch);
     return;
   }
   if (cpu_features.ssse3)
   {
-    search7_ssse3(query, reinterpret_cast<BYTE const *>(matrices.score_7t.data()),
+    search7_ssse3(query, matrices.score_7t.data(),
                   buffers, dbt, batch);
     return;
   }
-  search7(query, reinterpret_cast<BYTE const *>(matrices.score_7.data()), buffers, dbt, batch);
+  search7(query, matrices.score_7.data(), buffers, dbt, batch);
 }
 
 
@@ -87,10 +77,10 @@ auto search16_dispatch(KernelQuery<WORD> const & query,
   if (kernel_bytes == vector_bytes_avx2)
   {
     assert(cpu_features.avx2);
-    search16_avx2(query, matrix_16(matrices), buffers, dbt, batch);
+    search16_avx2(query, matrices.score_16.data(), buffers, dbt, batch);
     return;
   }
-  search16(query, matrix_16(matrices), buffers, dbt, batch);
+  search16(query, matrices.score_16.data(), buffers, dbt, batch);
 }
 
 
@@ -104,8 +94,8 @@ auto search16s_dispatch(KernelQuery<WORD> const & query,
   if (kernel_bytes == vector_bytes_avx2)
   {
     assert(cpu_features.avx2);
-    search16s_avx2(query, matrix_16(matrices), buffers, dbta, batch);
+    search16s_avx2(query, matrices.score_16.data(), buffers, dbta, batch);
     return;
   }
-  search16s(query, matrix_16(matrices), buffers, dbta, batch);
+  search16s(query, matrices.score_16.data(), buffers, dbta, batch);
 }
