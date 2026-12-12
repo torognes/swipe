@@ -26,23 +26,23 @@
 #include "blastdb/file.h"
 #include <cassert>
 #include <cstddef>  // std::size_t
-#include <cstdio>  // std::fclose, std::fopen, std::fread, std::fseek, std::ftell, SEEK_END, SEEK_SET
+#include <fstream>  // std::ifstream
+#include <ios>  // std::ios, std::streamoff, std::streamsize
 #include <string>
 
 auto blastdb::file_size(std::string const & name) -> long
 {
-  auto * const file = std::fopen(name.c_str(), "rb");
-  if (file == nullptr)
+  std::ifstream file(name, std::ios::binary);
+  if (not file.is_open())
   {
     return -1;
   }
-  long size = -1;
-  if (std::fseek(file, 0, SEEK_END) == 0)
+  if (not file.seekg(0, std::ios::end))
   {
-    size = std::ftell(file);
+    return -1;
   }
-  static_cast<void>(std::fclose(file));  // a file read only
-  return size;
+  auto const size = static_cast<std::streamoff>(file.tellg());
+  return (size < 0) ? -1 : static_cast<long>(size);
 }
 
 auto blastdb::FileRegion::read(std::string const & name, long const offset,
@@ -51,12 +51,13 @@ auto blastdb::FileRegion::read(std::string const & name, long const offset,
   assert(offset >= 0);
   assert(length >= 0);
   length_ = 0;
-  if ((file_ == nullptr) or (name != name_))
+  if ((not file_.is_open()) or (name != name_))
   {
     close();
-    file_ = std::fopen(name.c_str(), "rb");
-    if (file_ == nullptr)
+    file_.open(name, std::ios::binary);
+    if (not file_.is_open())
     {
+      file_.clear();
       return false;
     }
     name_ = name;
@@ -66,26 +67,31 @@ auto blastdb::FileRegion::read(std::string const & name, long const offset,
   {
     buffer_.resize(bytes);
   }
-  if (std::fseek(file_, offset, SEEK_SET) != 0)
+  if ((offset != position_) and
+      (not file_.seekg(static_cast<std::streamoff>(offset), std::ios::beg)))
   {
+    close();  // a failed stream is not reused
     return false;
   }
-  if (std::fread(buffer_.data(), 1, bytes, file_) != bytes)
+  if (not file_.read(buffer_.data(), static_cast<std::streamsize>(length)))
   {
+    close();
     return false;
   }
+  position_ = offset + length;
   length_ = length;
   return true;
 }
 
 auto blastdb::FileRegion::close() noexcept -> void
 {
-  if (file_ != nullptr)
+  if (file_.is_open())
   {
-    static_cast<void>(std::fclose(file_));  // a file read only
-    file_ = nullptr;
-    name_.clear();
+    file_.close();  // a file read only
   }
+  file_.clear();
+  name_.clear();
+  position_ = -1;
 }
 
 auto blastdb::FileRegion::reset() noexcept -> void
