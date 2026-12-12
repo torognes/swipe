@@ -622,6 +622,8 @@ auto getsequence(SequenceReader & t, long seqno, StrandFrame where,
 // the length in nucleotides of a sequence of a nucleotide database
 // (blastn, tblastn, tblastx), mapped by blastdb::mapsequences()
 auto getsequence_ntlength(SequenceReader const & t, long seqno) -> long;
+// the symbol type of the search the database was opened for (-p)
+auto symtype_of(SequenceReader const & t) -> SymbolType;
 // the header of a sequence, as stored: binary ASN.1 (a Blast-def-line-set)
 // precondition: the header is in the window of the reader (mapped by
 // blastdb::mapheaders()); the view is valid until the next map

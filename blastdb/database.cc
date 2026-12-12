@@ -24,12 +24,11 @@
 */
 
 #include "swipe.h"
-#include "print_view.h"  // as_c_string, fprint
 #include "blastdb/alias.h"  // al_info_t, db_read_alias, get_path, addpath
 #include "blastdb/file.h"  // MemoryMap
 #include "blastdb/volume.h"  // MappedFile, Volume, VolumeTable, uint32_bytes
 #include "blastdb/byte_load.h"  // load_uint32_be, load_uint64_be, load_uint64_host
-#include <algorithm>  // std::fill, std::max, std::min
+#include <algorithm>  // std::fill, std::max
 #include <array>
 #include <cassert>
 #include <cstddef>  // std::size_t
@@ -164,26 +163,6 @@ struct blastdb::HeaderReader
   FileWindow map_hdr;
   Parser parser;
 };
-
-namespace {
-
-auto db_print_seq_map(std::FILE * const out, View<char> const sequence, char const * map) -> void
-{
-  constexpr std::size_t linelength = 80;
-  auto remaining = sequence;
-  while (not remaining.empty())
-  {
-    auto const line = remaining.first(std::min(linelength, remaining.size()));
-    for (auto const symbol : line)
-    {
-      fprint(out, map[static_cast<int>(symbol)]);
-    }
-    fprint(out, '\n');
-    remaining = remaining.drop(line.size());
-  }
-}
-
-}  // anonymous namespace
 
 auto blastdb::make_sequence_reader(Database const & database) -> SequenceReaderPtr
 {
@@ -475,6 +454,11 @@ auto blastdb::getsequence_ntlength(SequenceReader const & t, long const seqno) -
   return packed_nt_length(packed.data(), static_cast<long>(packed.size()));
 }
 
+auto blastdb::symtype_of(SequenceReader const & t) -> SymbolType
+{
+  return t.database.symtype;
+}
+
 namespace {
 
 // the nt_length nucleotides of a packed sequence (four per byte),
@@ -705,35 +689,6 @@ auto blastdb::showheader(std::FILE * const out, HeaderReader & t, View<char> con
 
 namespace {
 
-auto db_print_seq(std::FILE * const out, blastdb::SequenceReader & t, long seqno,
-                  StrandFrame const where) -> void
-{
-  long const strand = where.strand;
-  long frame = where.frame;
-
-  // databases of translated searches are dumped as nucleotides,
-  // not translated (KI-24)
-  if ((t.database.symtype == SymbolType::tblastn) || (t.database.symtype == SymbolType::tblastx))
-  {
-    frame = untranslated_frame;
-  }
-
-  auto const sequence = blastdb::getsequence(t, seqno, {strand, frame}, 0);
-
-  if ((t.database.symtype == SymbolType::blastp) || (t.database.symtype == SymbolType::blastx))
-  {
-    db_print_seq_map(out, sequence, sym_ncbi_aa);
-  }
-  else if ((t.database.symtype == SymbolType::blastn) || (t.database.symtype == SymbolType::tblastn) || (t.database.symtype == SymbolType::tblastx))
-  {
-    db_print_seq_map(out, sequence, sym_ncbi_nt16u);
-  }
-  else
-  {
-    db_print_seq_map(out, sequence, sym_sound);
-  }
-}
-
 auto db_check_taxid_seqno(blastdb::HeaderReader & t, long seqno) -> long
 {
   return parse_getdeflinecount(*t.parser, blastdb::getheader(t, seqno), t.database.memb_bit, t.database.taxids);
@@ -754,59 +709,5 @@ auto blastdb::check_inclusion(HeaderReader & t, long seqno) -> bool
     return ok != 0;
   }
   return true;
-}
-
-auto blastdb::show_fasta(std::FILE * const out, Reader & t, long seqno, StrandFrame const where,
-                         DumpMode const mode) -> void
-{
-  long const strand = where.strand;
-  long const frame = where.frame;
-
-  /* 
-     Some fastacmd -D 1 peculiarities not implemented here:
-
-     - Adds "TPA: " to the beginning of title of TPA records
-     - Remove ~~ from end of line (in 113 nt entries, e.g. gi 71912122)
-     - Remove dot (and space) from end of line (in PDB entries)
-  */
-  
-  blastdb::mapheaders(*t.headers, seqno, seqno);
-
-  auto const header = blastdb::getheader(*t.headers, seqno);
-
-  auto const deflinetable = blastdb::parse_header(*t.headers, header, GiNumbers::shown);
-  auto const deflines = static_cast<long>(deflinetable.size());
-  
-  if (deflines != 0)
-  {
-    blastdb::mapsequences(*t.sequences, seqno, seqno);
-
-    for(long i=0; i<deflines; i++)
-    {
-      if (mode == DumpMode::split)
-      {
-	fprint(out, '>');
-	fprint(out, as_c_string(deflinetable[static_cast<std::size_t>(i)]));
-	fprint(out, '\n');
-	db_print_seq(out, *t.sequences, seqno, {strand, frame});
-      }
-      else
-      {
-	if (i != 0)
-	{
-	  fprint(out, ' ');
-	}
-	fprint(out, '>');
-	fprint(out, as_c_string(deflinetable[static_cast<std::size_t>(i)]));
-	if (i==deflines-1)
-	{
-	  fprint(out, '\n');
-	  db_print_seq(out, *t.sequences, seqno, {strand, frame});
-	}
-      }
-    }
-    
-  }
-
 }
 

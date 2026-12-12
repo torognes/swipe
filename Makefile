@@ -231,7 +231,7 @@ ifeq ($(ARCH),aarch64)
 endif
 
 # the reader of the BLAST databases (blastdb/)
-BLASTDB_OBJS = blastdb/alias.o blastdb/database.o blastdb/file.o blastdb/volume.o
+BLASTDB_OBJS = blastdb/alias.o blastdb/database.o blastdb/dump.o blastdb/file.o blastdb/volume.o
 
 # the printers of the output formats (hits/)
 HITS_OBJS = hits/alignment.o hits/plain.o hits/tsv.o hits/xml.o hits/xml_blast.o \
