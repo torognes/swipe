@@ -356,7 +356,7 @@ auto query_read(QueryReader & reader, Query & query) -> bool
   }
   query_sequence[static_cast<std::size_t>(query_length)] = 0;
     
-  if ((reader.symtype == SymbolType::blastn) || (reader.symtype == SymbolType::blastx) || (reader.symtype == SymbolType::tblastx))
+  if (query_is_nucleotide(reader.symtype))
   {
     query.nt[0].storage = std::move(query_sequence);
     query.nt[0].seq = query.nt[0].storage.data();
@@ -370,7 +370,7 @@ auto query_read(QueryReader & reader, Query & query) -> bool
       query.nt[1].len = query.nt[0].len;
     }
     
-    if ((reader.symtype == SymbolType::blastx) || (reader.symtype == SymbolType::tblastx))
+    if (query_is_translated(reader.symtype))
     {
       for (long s = plus_strand; s <= minus_strand; s++)
       {

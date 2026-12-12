@@ -558,7 +558,7 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
   auto const length = offset2 - offset1;
   auto const entry = t.map_seq.bytes(offset1, offset2);
 
-  if ((t.database.symtype==SymbolType::blastn)||(t.database.symtype==SymbolType::tblastn)||(t.database.symtype==SymbolType::tblastx))
+  if (database_is_nucleotide(t.database.symtype))
   {
     /* decompress nucleotide sequence */
 
@@ -615,7 +615,7 @@ auto blastdb::getsequence(SequenceReader & t, long seqno, StrandFrame const wher
 	return View<char>{nt, static_cast<std::size_t>(nt_length)};
       }
     }
-    else if (((t.database.symtype == SymbolType::tblastn) || (t.database.symtype == SymbolType::tblastx)) and
+    else if (database_is_translated(t.database.symtype) and
              (frame != untranslated_frame))
     {
       /* translation */

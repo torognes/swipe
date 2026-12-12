@@ -57,7 +57,7 @@ auto db_print_seq(std::FILE * const out, blastdb::SequenceReader & t, long seqno
 
   // databases of translated searches are dumped as nucleotides,
   // not translated (KI-24)
-  if ((symtype == SymbolType::tblastn) || (symtype == SymbolType::tblastx))
+  if (database_is_translated(symtype))
   {
     frame = untranslated_frame;
   }
@@ -68,7 +68,7 @@ auto db_print_seq(std::FILE * const out, blastdb::SequenceReader & t, long seqno
   {
     db_print_seq_map(out, sequence, sym_ncbi_aa);
   }
-  else if ((symtype == SymbolType::blastn) || (symtype == SymbolType::tblastn) || (symtype == SymbolType::tblastx))
+  else if (database_is_nucleotide(symtype))
   {
     db_print_seq_map(out, sequence, sym_ncbi_nt16u);
   }
