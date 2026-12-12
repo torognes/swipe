@@ -318,8 +318,8 @@ auto query_read(QueryReader & reader, Query & query) -> bool
     query.description.clear();
   }
 
-  auto size = static_cast<int>(line_buffer_size);
-  Buffer<char> query_sequence(static_cast<std::size_t>(size));
+  auto size = line_buffer_size;
+  Buffer<char> query_sequence(size);
   query_sequence[0] = 0;
   long query_length = 0;
  
@@ -348,10 +348,10 @@ auto query_read(QueryReader & reader, Query & query) -> bool
       auto const symbol = map[c];
       if (symbol >= 0)
       {
-	if (query_length + 1 >= size)
+	if (static_cast<std::size_t>(query_length) + 1 >= size)
 	{
-	  size += static_cast<int>(line_buffer_size);
-	  query_sequence.resize(static_cast<std::size_t>(size));
+	  size += line_buffer_size;
+	  query_sequence.resize(size);
 	}
 	query_sequence[static_cast<std::size_t>(query_length++)] = static_cast<char>(symbol);
       }
