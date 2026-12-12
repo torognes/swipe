@@ -104,11 +104,6 @@ auto search_init(Parameters const & parameters, SearchWork const & work,
 
 }
 
-auto search_done(search_data & data) -> void
-{
-  data.dbt = blastdb::Reader();
-}
-
 auto search_getwork(SearchWork & work, WorkChunk & chunk) -> bool
 {
   auto const volcount = work.volseqs.size();
@@ -349,8 +344,6 @@ auto worker(Parameters const & parameters, ScoreMatrices const & matrices,
   {
     search_chunk(parameters, matrices, work, sd);
   }
-
-  search_done(sd);
 }
 
 }  // anonymous namespace

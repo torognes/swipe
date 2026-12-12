@@ -180,17 +180,6 @@ auto align_chunk(Parameters const & parameters, ScoreMatrices const & matrices,
   }
 }
 
-auto align_done(search_data & data) -> void
-{
-
-  for (auto & db_thread : data.dbta)
-  {
-    db_thread.reset();
-  }
-
-  data.dbt = blastdb::Reader();
-}
-
 
 
 auto align_threads_init(Parameters const & parameters, AlignWork & work) -> void
@@ -241,8 +230,6 @@ auto align_worker(Parameters const & parameters, ScoreMatrices const & matrices,
   {
     align_chunk(parameters, matrices, work, sd, chunk);
   }
-
-  align_done(sd);
 }
 
 }  // anonymous namespace
