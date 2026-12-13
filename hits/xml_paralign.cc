@@ -160,7 +160,7 @@ auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters
   fprint(out, "\t<paralignOutput>\n");
   
   char const * qseqtypedescr = nullptr;
-  bool const protein_query = (query.symtype == SymbolType::blastp) || (query.symtype == SymbolType::tblastn) || (query.symtype == SymbolType::sound);
+  bool const protein_query = not query_is_nucleotide(query.symtype);
   auto const & q = protein_query ? query.aa[0] : query.nt[0];
   if ((query.symtype == SymbolType::blastp) || (query.symtype == SymbolType::tblastn))
   {
@@ -200,7 +200,7 @@ auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters
   char const * dbseqtypedescr = nullptr;
   char const * ncbidb = nullptr;
   char const * ncbiopt = nullptr;
-  if ((query.symtype == SymbolType::blastn) || (query.symtype == SymbolType::tblastn) || (query.symtype == SymbolType::tblastx))
+  if (database_is_nucleotide(query.symtype))
   {
     dbseqtypedescr = "Nucleotide";
     ncbidb = "Nucleotide";
@@ -264,7 +264,7 @@ auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters
   fprint(out, "\t\t<options>\n");
   fprint(out, "\t\t\t<algorithm>Smith-Waterman</algorithm>\n");
 
-  if ((parameters.symtype == SymbolType::blastn) || (parameters.symtype == SymbolType::blastx) || (parameters.symtype == SymbolType::tblastx))
+  if (query_is_nucleotide(parameters.symtype))
   {
     fprint(out, "\t\t\t<queryStrands>");
     fprint(out, as_c_string(strands));
@@ -510,7 +510,7 @@ auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters
 	fprint_integer(out, dlen);
 	fprint(out, " nt</databaseSequenceLength>\n");
       }
-      else if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
+      else if (database_is_translated(parameters.symtype))
       {
 	fprint(out, "\t\t\t\t<databaseSequenceLength>");
 	fprint_integer(out, dlennt);
@@ -529,11 +529,11 @@ auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters
 	fprint(out, as_c_string((hit_entry(hit_list, i).dstrand != 0) ? "Matches on complementary strands." : "Matches on same strands."));
 	fprint(out, "</alignmentMatchLocation>\n");
       }
-      else if ((parameters.symtype>=SymbolType::blastx) && (parameters.symtype<=SymbolType::tblastx))
+      else if (is_translated_search(parameters.symtype))
       {
 	fprint(out, "\t\t\t\t<longVersionFrames>\n");
 
-	if ((parameters.symtype == SymbolType::blastx) || (parameters.symtype == SymbolType::tblastx))
+	if (query_is_translated(parameters.symtype))
 	{
 	  fprint(out, "\t\t\t\t\t<longVersionQueryFrame>\n");
 	  fprint(out, "\t\t\t\t\t\t<queryStrand>");
@@ -545,7 +545,7 @@ auto hits_show_xml_paralign(std::FILE * const out, Parameters const & parameters
 	  fprint(out, "\t\t\t\t\t</longVersionQueryFrame>\n");
 	}
 	
-	if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
+	if (database_is_translated(parameters.symtype))
 	{
 	  fprint(out, "\t\t\t\t\t<longVersionDatabaseFrame>\n");
 	  fprint(out, "\t\t\t\t\t\t<databaseStrand>");

@@ -40,6 +40,7 @@
 #include "fatal_allocator.h"  // Buffer, xmalloc
 #include "span.h"  // Span
 #include "view.h"  // View
+#include "symbol_type.h"  // SymbolType
 
 // the size of the line buffers: a line of a score matrix, and the
 // first allocation (then the growth step) of a query sequence
@@ -52,18 +53,6 @@ extern char const * const swipe_name_and_version;
 using UINT32 = unsigned int;
 using WORD = unsigned short;
 using BYTE = unsigned char;
-
-// symbol type of the search (option -p, --symtype): the query and
-// database sequence types, and their translations
-enum struct SymbolType : long
-{
-  blastn = 0,   // nucleotide query, nucleotide database
-  blastp = 1,   // amino acid query, amino acid database
-  blastx = 2,   // translated nucleotide query, amino acid database
-  tblastn = 3,  // amino acid query, translated nucleotide database
-  tblastx = 4,  // translated query, translated database
-  sound = 5,     // sound codes
-};
 
 // output format of the results (option -m, --outfmt)
 enum struct OutputFormat : long

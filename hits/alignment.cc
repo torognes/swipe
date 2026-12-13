@@ -154,7 +154,7 @@ auto AlignmentLines::putalignop(std::FILE * const out, AlignmentOperation const 
 	d2 = hit.d_len - d2 + 1;
       }
 
-      if ((hit.symtype == SymbolType::blastx) || (hit.symtype == SymbolType::tblastx))
+      if (query_is_translated(hit.symtype))
       {
 	if (hit.q_strand != 0)
 	{
@@ -168,7 +168,7 @@ auto AlignmentLines::putalignop(std::FILE * const out, AlignmentOperation const 
 	}
       }
       
-      if ((hit.symtype == SymbolType::tblastn) || (hit.symtype == SymbolType::tblastx))
+      if (database_is_translated(hit.symtype))
       {
 	if (hit.d_strand != 0)
 	{
@@ -294,7 +294,7 @@ auto aligned_hit(Parameters const & parameters, ScoreMatrix63 const & scores,
     }
   }
   
-  if ((parameters.symtype == SymbolType::blastx) || (parameters.symtype == SymbolType::tblastx))
+  if (query_is_translated(parameters.symtype))
   {
     if (hit.q_strand != 0)
     {
@@ -308,7 +308,7 @@ auto aligned_hit(Parameters const & parameters, ScoreMatrix63 const & scores,
     }
   }
   
-  if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
+  if (database_is_translated(parameters.symtype))
   {
     if (hit.d_strand != 0)
     {

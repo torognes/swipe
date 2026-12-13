@@ -75,7 +75,7 @@ auto hits_show_xml(std::FILE * const out, Parameters const & parameters,
     auto const score = hit_entry(hit_list, i).score;
     // the database sequence length in nucleotides for tblastn and
     // tblastx, as in the other outputs (KI-36)
-    long const dlen = ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx)) ?
+    long const dlen = database_is_translated(parameters.symtype) ?
       hit_entry(hit_list, i).dlennt : hit_entry(hit_list, i).dlen;
     
     fprint(out, "    <hit>\n");

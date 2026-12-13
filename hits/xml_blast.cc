@@ -68,8 +68,7 @@ auto blast_program_name(SymbolType const symbol_type) -> char const *
 // the length of the query, in nucleotides for nucleotide queries
 auto blast_query_length(Query const & query, SymbolType const symbol_type) -> long
 {
-  auto const nucleotide_query = (symbol_type == SymbolType::blastn) ||
-    (symbol_type == SymbolType::blastx) || (symbol_type == SymbolType::tblastx);
+  auto const nucleotide_query = query_is_nucleotide(symbol_type);
   return nucleotide_query ? query.nt[0].len : query.aa[0].len;
 }
 
@@ -255,8 +254,8 @@ auto hits_show_xml_blast(std::FILE * const out, Parameters const & parameters,
   auto const & statistics = results.statistics;
   auto const & query = results.query;
   auto const symtype = parameters.symtype;
-  auto const translated_query = (symtype == SymbolType::blastx) || (symtype == SymbolType::tblastx);
-  auto const translated_db = (symtype == SymbolType::tblastn) || (symtype == SymbolType::tblastx);
+  auto const translated_query = query_is_translated(symtype);
+  auto const translated_db = database_is_translated(symtype);
 
   if (run.queryno == 0)
   {

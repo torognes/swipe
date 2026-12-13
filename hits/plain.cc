@@ -223,7 +223,7 @@ auto hits_show_plain(std::FILE * const out, Parameters const & parameters,
 	layout.linelen = alignment_header_width;
 	layout.maxdeflines = LONG_MAX;
 	blastdb::showheader(out, t, make_view(hit_entry(hit_list, i).header_address), layout);
-	if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
+	if (database_is_translated(parameters.symtype))
 	{
 	  fprint(out, "          Length = ");
 	  fprint_integer(out, hit_entry(hit_list, i).dlennt);
@@ -265,7 +265,7 @@ auto hits_show_plain(std::FILE * const out, Parameters const & parameters,
 	fprint(out, " (");
 	fprint_integer(out, whole_percentage(counts.identities, counts.aligned));
 	fprint(out, "%)");
-	if (parameters.symtype > SymbolType::blastn)
+	if (parameters.symtype != SymbolType::blastn)
 	{
 	  fprint(out, ", Positives = ");
 	  fprint_integer(out, counts.positives);

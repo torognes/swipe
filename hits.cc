@@ -364,7 +364,7 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
       statistics.search_space = static_cast<double>(m) * static_cast<double>(n);
     }
   }
-  else if (parameters.symtype < SymbolType::sound)
+  else if (parameters.symtype != SymbolType::sound)
   {
     if (parameters.symtype == SymbolType::tblastx)
     {
@@ -385,7 +385,7 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
       statistics.logK_d_log2 = statistics.logK / ln_2;
       
       long qlen = query.aa[0].len;
-      if ((parameters.symtype == SymbolType::blastx) || (parameters.symtype == SymbolType::tblastx))
+      if (query_is_translated(parameters.symtype))
       {
 	qlen = query.nt[0].len / codon_length;
       }
@@ -397,7 +397,7 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
       }
       else
       {
-	if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
+	if (database_is_translated(parameters.symtype))
 	{
 	  dlen = symcount / codon_length;
 	}
@@ -435,7 +435,7 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
   {
     ungapped = stats_getparams_nt({parameters.matchscore, parameters.mismatchscore}, {0, 0});
   }
-  else if (parameters.symtype < SymbolType::sound)
+  else if (parameters.symtype != SymbolType::sound)
   {
     ungapped = stats_getparams(parameters.matrixname, {ungapped_penalty, ungapped_penalty});
   }
@@ -506,8 +506,7 @@ auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
   h->dlen = static_cast<long>(sequence.size());
   // the nucleotide length of a translated database sequence (0 for
   // the other search types, as before)
-  bool const translated = (parameters.symtype == SymbolType::tblastn) or
-    (parameters.symtype == SymbolType::tblastx);
+  bool const translated = database_is_translated(parameters.symtype);
   h->dlennt = translated ? blastdb::getsequence_ntlength(*t.sequences, h->seqno) : 0;
 
   if (i < hit_list.alignments)

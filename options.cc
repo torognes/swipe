@@ -102,7 +102,7 @@ auto args_show(std::FILE * const out, Parameters const & parameters,
       fprint(out, '\n');
 
       long qlen = 0;
-      if ((parameters.symtype == SymbolType::blastn) || (parameters.symtype == SymbolType::blastx) || (parameters.symtype == SymbolType::tblastx))
+      if (query_is_nucleotide(parameters.symtype))
       {
 	qlen = query.nt[0].len;
       }
@@ -182,7 +182,7 @@ auto args_show(std::FILE * const out, Parameters const & parameters,
       fprint(out, "Symbol type:       ");
       fprint(out, as_c_string(symtypestring[static_cast<std::size_t>(parameters.symtype)]));
       fprint(out, '\n');
-      if ((parameters.symtype == SymbolType::blastx) || (parameters.symtype == SymbolType::tblastx))
+      if (query_is_translated(parameters.symtype))
       {
 	fprint(out, "Query genetic code:");
 	fprint(out, as_c_string(gencode_names[static_cast<std::size_t>(parameters.query_gencode - 1)]));
@@ -190,7 +190,7 @@ auto args_show(std::FILE * const out, Parameters const & parameters,
 	fprint_integer(out, parameters.query_gencode);
 	fprint(out, ")\n");
       }
-      if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
+      if (database_is_translated(parameters.symtype))
       {
 	fprint(out, "DB genetic code:   ");
 	fprint(out, as_c_string(gencode_names[static_cast<std::size_t>(parameters.db_gencode - 1)]));
@@ -634,7 +634,7 @@ auto set_default_penalties(ParsedOptions & options) -> void
       parameters.gapextend = default_blastn_gapextend;
     }
   }
-  else if (parameters.symtype < SymbolType::sound)
+  else if (parameters.symtype != SymbolType::sound)
   {
     if (strlen(parameters.matrixname) == 0)
     {

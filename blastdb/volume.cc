@@ -97,7 +97,7 @@ auto blastdb::Volume::open_files(SymbolType const symbol_type, char const * cons
   std::string name_phr(basename);
   std::string name_psq(basename);
 
-  if ((symbol_type==SymbolType::blastp)||(symbol_type==SymbolType::blastx)||(symbol_type==SymbolType::sound))
+  if (not database_is_nucleotide(symbol_type))
     {
       name_pin += ".pin";
       name_phr += ".phr";
@@ -212,7 +212,7 @@ auto blastdb::Volume::check_offset_tables(SymbolType const symbol_type) const ->
 {
   /* offset tables: seqcount + 1 header and sequence offsets, and, for
      nucleotides, seqcount + 1 ambiguity offsets */
-  bool const is_nucleotide = (symbol_type != SymbolType::blastp) and (symbol_type != SymbolType::blastx) and (symbol_type != SymbolType::sound);
+  bool const is_nucleotide = database_is_nucleotide(symbol_type);
   auto const tables_end = (is_nucleotide ? offset_amb : offset_xsq) +
     (std::int64_t{uint32_bytes} * (seqcount_ + 1));
   check_index_room(xin_region.data(), tables_end);

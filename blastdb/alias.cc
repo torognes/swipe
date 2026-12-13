@@ -104,7 +104,7 @@ auto blastdb::db_read_alias(SymbolType symbol_type, char const * basename) -> st
 {
   // open an alias file and read contents
 
-  auto const filename = std::string(basename) + (((symbol_type==SymbolType::blastp)||(symbol_type==SymbolType::blastx)||(symbol_type==SymbolType::sound)) ? ".pal" : ".nal");
+  auto const filename = std::string(basename) + ((not database_is_nucleotide(symbol_type)) ? ".pal" : ".nal");
   
   auto * db_file_xal = fopen(filename.c_str(), "r");
 

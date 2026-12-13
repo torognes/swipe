@@ -85,7 +85,7 @@ auto search_init(Parameters const & parameters, SearchWork const & work,
                       hearray_row_bytes_of(kernel_bytes));
 
   auto listsize = static_cast<std::size_t>(work.maxchunksize);
-  if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
+  if (database_is_translated(parameters.symtype))
   {
     listsize *= frame_count;  // the database frames
   }
@@ -155,7 +155,7 @@ auto list_entries(Parameters const & parameters, search_data & data) -> void
   {
     if (blastdb::check_inclusion(*data.dbt.headers, seqno))
     {
-      if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
+      if (database_is_translated(parameters.symtype))
       {
 	for (long dstrand = data.frames.database.first_strand; dstrand <= data.frames.database.last_strand; dstrand++)
 	{
@@ -433,27 +433,20 @@ auto calc_chunks(View<long> const volume_sequences,
 
 auto searched_frames(Parameters const & parameters) noexcept -> SearchedFrames
 {
-  auto const symtype = parameters.symtype;
-  auto const nucleotide_query = (symtype == SymbolType::blastn) or
-    (symtype == SymbolType::blastx) or (symtype == SymbolType::tblastx);
-  auto const translated_query = (symtype == SymbolType::blastx) or
-    (symtype == SymbolType::tblastx);
-  auto const translated_database = (symtype == SymbolType::tblastn) or
-    (symtype == SymbolType::tblastx);
   SearchedFrames frames {{plus_strand, plus_strand, 0, 0},
                          {plus_strand, plus_strand, 0, 0}};
-  if (nucleotide_query)
+  if (query_is_nucleotide(parameters.symtype))
   {
     frames.query.first_strand =
       (parameters.querystrands == QueryStrands::minus) ? minus_strand : plus_strand;
     frames.query.last_strand =
       (parameters.querystrands == QueryStrands::plus) ? plus_strand : minus_strand;
   }
-  if (translated_query)
+  if (query_is_translated(parameters.symtype))
   {
     frames.query.last_frame = last_reading_frame;
   }
-  if (translated_database)
+  if (database_is_translated(parameters.symtype))
   {
     frames.database.last_strand = minus_strand;
     frames.database.last_frame = last_reading_frame;
@@ -474,11 +467,11 @@ auto longest_query_frame(Parameters const & parameters, Query const & query) -> 
       }
     }
   }
-  else if ((parameters.symtype == SymbolType::blastp) || (parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::sound))
+  else if (not query_is_nucleotide(parameters.symtype))
   {
     longest = query.aa[0].len;
   }
-  else if ((parameters.symtype == SymbolType::blastx) || (parameters.symtype == SymbolType::tblastx))
+  else if (query_is_translated(parameters.symtype))
   {
     for (long s = plus_strand; s <= minus_strand; s++)
     {
@@ -532,14 +525,14 @@ auto query_tables_init(Parameters const & parameters,
       }
     }
   }
-  else if ((parameters.symtype == SymbolType::blastp) || (parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::sound))
+  else if (not query_is_nucleotide(parameters.symtype))
   {
     long const qlen = query.aa[0].len;
     data.qlen[0] = qlen;
     fill_table(qtables[0], query.aa[0].view());
     hearraylen = std::max(hearraylen, qlen);
   }
-  else if ((parameters.symtype == SymbolType::blastx) || (parameters.symtype == SymbolType::tblastx))
+  else if (query_is_translated(parameters.symtype))
   {
     for (long s = plus_strand; s <= minus_strand; s++)
     {
