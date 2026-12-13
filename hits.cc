@@ -60,7 +60,7 @@ constexpr double ln_2 = 0.693147180559945309417;
 
 namespace {
 
-// the parameters of a lookup, if found: 1 (statistics available), or 0
+// the parameters of a lookup, if found: true (statistics available), or false
 auto take_statistics(Statistics & statistics, StatisticsLookup const & lookup) -> bool
 {
   if (not lookup.found)
@@ -179,7 +179,7 @@ auto set_search_space(Statistics & statistics, long const qlen,
   int const lenadj = length_adjustment(statistics.K, statistics.logK, statistics.alpha / statistics.lambda, statistics.beta,
                                        qlen, dlen, seqcount);
 
-  //      fprintf(out, "lenadj: %d\n", lenadj);
+  //      fprintf(stderr, "lenadj: %d\n", lenadj);
 
   std::int64_t const m = qlen - lenadj;
 
