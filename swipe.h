@@ -43,18 +43,10 @@
 #include "symbol_type.h"  // SymbolType
 // the headers split from swipe.h (F17), until each file includes its own
 #include "fatal.h"
-
-// the size of the line buffers: a line of a score matrix, and the
-// first allocation (then the growth step) of a query sequence
-constexpr std::size_t line_buffer_size = 2048;
+#include "basics.h"
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;
-
-// Should be 32bits integer
-using UINT32 = unsigned int;
-using WORD = unsigned short;
-using BYTE = unsigned char;
 
 // output format of the results (option -m, --outfmt)
 enum struct OutputFormat : long
@@ -209,12 +201,6 @@ inline auto score_matrix_cell(std::size_t const row, std::size_t const column) -
 // the genetic codes 1 to 23 (nullptr: no code of that number)
 constexpr std::size_t gencode_count = 23;
 extern std::array<char const *, gencode_count> const gencode_names;
-
-// the tables indexed by a byte (an unsigned char)
-constexpr std::size_t byte_values = 256;
-
-// the base of the numbers read by strtol() and its siblings
-constexpr int decimal_base = 10;
 
 // the symbol code (0 to 31) of each byte of a sequence, or -1 when it
 // is not a symbol: signed char, as plain char is unsigned on aarch64,
