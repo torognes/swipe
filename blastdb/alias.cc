@@ -186,6 +186,7 @@ auto blastdb::db_read_alias(SymbolType symbol_type, char const * basename) -> st
 
 // the directory part of basename, up to and including its last '/'
 // (empty without a '/')
+// C++17 refactoring: replace with std::filesystem::path::parent_path()
 auto blastdb::get_path(char const * basename) -> std::string
 {
   std::string const name(basename);
