@@ -25,6 +25,10 @@
 
 #include "search_data.h"
 #include "arch/search_dispatch.h"  // kernel_vector_bytes, search16s_dispatch
+#include "fatal_allocator.h"  // Buffer
+#include "swipe.h"  // Parameters, Query, Database, QueryResults, ScoreMatrices, blastdb, hits_*
+#include "span.h"  // make_span
+#include "view.h"  // make_view
 #include <algorithm>  // std::generate, std::min
 #include <array>
 #include <cassert>

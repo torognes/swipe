@@ -26,9 +26,12 @@
 // stats.cc); the NCBI names used below
 #include "swipe.h"
 #include "ignore_case.h"  // equal_ignoring_case
+#include "blastkar_partial.h"  // array_of_8, BlastnTables
+#include "view.h"  // make_view, View
 #include <algorithm>  // std::find_if, std::max
 #include <array>
 #include <cmath>  // std::ceil, std::log, std::sqrt
+#include <cstdint>  // std::int32_t, std::int64_t
 
 constexpr Int4 BLAST_MATRIX_NOMINAL = 0;
 constexpr Int4 BLAST_MATRIX_BEST = 1;

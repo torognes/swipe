@@ -27,6 +27,7 @@
 #include "arch/cpu_features.h"  // cpu_features_show
 #include "ignore_case.h"  // equal_ignoring_case
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
+#include "symbol_type.h"  // database_is_translated, query_is_nucleotide, query_is_translated, SymbolType
 #include <algorithm>  // std::find_if
 #include <array>
 #include <cassert>
@@ -34,6 +35,7 @@
 #include <cmath>  // std::floor, std::isfinite
 #include <cstddef>  // std::size_t
 #include <cstdint>  // std::int64_t
+#include <cstdio>  // fprintf, std::FILE
 #include <cstdlib>  // std::strtol, std::strtod
 #include <cstring>  // std::strcmp, std::strlen
 #include <limits>

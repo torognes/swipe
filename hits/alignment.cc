@@ -27,11 +27,16 @@
 #include "swipe.h"
 #include "decimal_digits.h"  // decimal::Buffer, decimal::to_decimal
 #include "print_view.h"  // as_c_string, fprint, fprint_integer, fprint_spaces
+#include "hits/hit_list.h"  // hits::hit_entry
+#include "symbol_type.h"  // database_is_translated, query_is_translated, SymbolType
+#include "view.h"  // View
 #include <algorithm>  // std::transform
 #include <array>
 #include <cassert>
 #include <cstddef>  // std::size_t
+#include <cstdio>  // std::FILE
 #include <cstdlib>  // std::strtol
+#include <cstring>  // strlen
 #include <initializer_list>
 #include <iterator>  // std::back_inserter, std::next
 #include <string>

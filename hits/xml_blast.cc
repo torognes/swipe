@@ -28,11 +28,15 @@
 #include "hits/alignment.h"  // aligned_hit, whole_align
 #include "hits/xml_print.h"  // xml_print
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
+#include "hits/hit_list.h"  // hits::bit_score_of, hits::expect_value_of, hits::hit_entry
+#include "symbol_type.h"  // database_is_translated, query_is_nucleotide, query_is_translated, SymbolType
+#include "view.h"  // make_view, View
 #include <algorithm>  // std::transform
 #include <cassert>
 #include <cctype>  // std::toupper
 #include <cstddef>  // std::size_t
 #include <cstdint>  // std::int64_t
+#include <cstdio>  // fprintf, std::FILE
 #include <initializer_list>
 #include <string>
 #include <utility>  // std::swap

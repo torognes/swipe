@@ -28,6 +28,10 @@
 #include "hits/alignment.h"  // aligned_hit, whole_align
 #include "hits/xml_print.h"  // xml_print
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
+#include "hits/hit_list.h"  // hits::hit_entry, hits::query_id
+#include "symbol_type.h"  // database_is_translated
+#include "view.h"  // make_view
+#include <cstdio>  // std::FILE
 #include <string>
 
 namespace hits {

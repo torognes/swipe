@@ -26,12 +26,14 @@
 #include "swipe.h"
 #include "ignore_case.h"  // equal_ignoring_case
 #include "input_file.h"  // InputFile
+#include "symbol_type.h"  // SymbolType
 #include <algorithm>  // std::find_if, std::min, std::max, std::minmax_element
 #include <array>
 #include <cassert>
 #include <cctype>  // std::isspace
 #include <cerrno>  // errno, ERANGE
 #include <cstddef>  // std::size_t
+#include <cstdio>  // fgets
 #include <cstdlib>  // std::strtol
 #include <cstring>  // std::memcpy
 #include <iterator>  // std::next

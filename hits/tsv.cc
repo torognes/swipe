@@ -27,6 +27,9 @@
 #include "swipe.h"
 #include "hits/alignment.h"  // aligned_hit, count_align
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
+#include "hits/hit_list.h"  // hits::bit_score_of, hits::expect_value_of, hits::hit_entry, hits::percentage, hits::query_id
+#include "view.h"  // make_view
+#include <cstdio>  // fprintf, std::FILE
 #include <string>
 
 namespace hits {
