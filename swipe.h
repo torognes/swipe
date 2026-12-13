@@ -52,6 +52,7 @@
 #include "translation.h"
 #include "query.h"
 #include "matrices.h"
+#include "align.h"
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;
@@ -321,36 +322,6 @@ struct Hit
 auto hits_gethit(QueryResults const & results, long i) -> Hit;
 
 auto hits_enter_align_hint(QueryResults & results, long i, long q_end, long d_end) -> void;
-
-// the cells where a local alignment begins and ends (a: in the query,
-// b: in the database sequence) and its score; as a hint to align(), a
-// non-zero score with the end cell (the beginning is then ignored)
-struct AlignmentRegion
-{
-  long a_begin;
-  long b_begin;
-  long a_end;
-  long b_end;
-  long score;
-};
-
-// the optimal local alignment of the two sequences (align.cc), as a
-// string of operations (e.g. M12D1M5) in alignment, and its region
-auto align(View<char> query_sequence,
-           View<char> database_sequence,
-           ScoreMatrix63 const & scorematrix,
-           GapPenalties gaps,
-           AlignmentRegion const & hint,
-           std::string & alignment) -> AlignmentRegion;
-
-// the score of the optimal local alignment of the two sequences, with
-// 63-bit scores (search63.cc), when the 16-bit kernels overflow; work
-// holds the H and E scores of the query positions (2 per position)
-auto fullsw(View<char> query_sequence,
-            View<char> database_sequence,
-            ScoreMatrix63 const & score_matrix,
-            GapPenalties gaps,
-            Span<long> work) -> long;
 
 // the scores of a nucleotide match and mismatch (blastn)
 struct BlastnScores
