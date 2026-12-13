@@ -31,6 +31,9 @@
 #include <cstdio>  // std::FILE
 #include <limits>
 
+// print a character to out, escaped as XML (&amp; &lt; &gt; &quot; &apos;)
+auto xml_putc(std::FILE * out, char symbol) noexcept -> void;
+
 namespace hits {
 
 // print at most max_length characters of text, escaped as XML (KI-27);

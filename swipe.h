@@ -55,6 +55,8 @@
 #include "align.h"
 #include "stats.h"
 #include "taxid_filter.h"
+#include "asnparse.h"
+#include "hits/xml_print.h"  // xml_putc
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;
@@ -147,50 +149,6 @@ struct Reader
 };
 
 }  // namespace blastdb
-
-struct asnparse_info;
-
-// a header parser (asnparse.cc), owned by a Parser
-struct ParserDelete
-{
-  auto operator()(asnparse_info * parser) const noexcept -> void;
-};
-
-using Parser = std::unique_ptr<asnparse_info, ParserDelete>;
-
-auto parser_create(TaxidInfo show_taxid) -> Parser;
-
-// XML outputs: the five special characters are escaped (KI-27)
-enum struct Escaping : int { none, xml };
-
-// print a character to out, escaped as XML (&amp; &lt; &gt; &quot; &apos;)
-auto xml_putc(std::FILE * out, char symbol) noexcept -> void;
-
-// deflines: whole, or only their identifier (up to the first space)
-enum struct DeflineText : int { identifier, full };
-
-// how parse_header() and blastdb::showheader() print the deflines of a
-// database sequence (the defaults: the first defline, whole, on one
-// line, neither truncated nor padded)
-struct HeaderLayout
-{
-  GiNumbers show_gis = GiNumbers::hidden;  // shown: the gi numbers (-I)
-  long indent = 0;  // continuation lines, when maxdeflines > 1
-  long maxlen = 0;  // truncated after maxlen characters (0: never)
-  long linelen = LONG_MAX;  // wrapped and padded to linelen (LONG_MAX: never)
-  long maxdeflines = 1;  // more than one: one defline per line
-  DeflineText text = DeflineText::full;
-  Escaping escaping = Escaping::none;
-};
-
-auto parse_header(std::FILE * out, asnparse_info & p, View<char> header, long memb,
-		  TaxidFilter const & taxids, HeaderLayout const & layout) -> void;
-
-// the deflines of a header that pass the membership and taxid filters
-auto parse_getdeflines(asnparse_info & p, View<char> header, long memb, TaxidFilter const & taxids, GiNumbers show_gis) -> std::vector<std::string>;
-
-auto parse_getdeflinecount(asnparse_info & p, View<char> header,
-                           long memb, TaxidFilter const & taxids) -> long;
 
 // the database (blastdb/database.cc: its volumes, files and filters), owned
 // by a DatabasePtr from blastdb::open(); its files are closed by the
