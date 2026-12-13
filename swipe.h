@@ -372,14 +372,6 @@ struct Reader
 
 }  // namespace blastdb
 
-auto fullsw(char const * dseq,
-	    char const * dend,
-	    char const * qseq,
-	    char const * qend,
-	    long * hearray, 
-	    long const * score_matrix,
-	    long gap_open_extend,
-	    long gap_extend_penalty) -> long;
 
 // the query file and the settings of its queries (query.cc), owned
 // by a QueryReaderPtr from query_init(); the deleter closes the file
@@ -714,6 +706,15 @@ auto align(View<char> query_sequence,
            GapPenalties gaps,
            AlignmentRegion const & hint,
            std::string & alignment) -> AlignmentRegion;
+
+// the score of the optimal local alignment of the two sequences, with
+// 63-bit scores (search63.cc), when the 16-bit kernels overflow; work
+// holds the H and E scores of the query positions (2 per position)
+auto fullsw(View<char> query_sequence,
+            View<char> database_sequence,
+            ScoreMatrix63 const & score_matrix,
+            GapPenalties gaps,
+            Span<long> work) -> long;
 
 // the scores of a nucleotide match and mismatch (blastn)
 struct BlastnScores

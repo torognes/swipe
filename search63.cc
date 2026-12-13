@@ -23,61 +23,56 @@
     PO Box 1080 Blindern, NO-0316 Oslo, Norway
 */
 
-#include "swipe.h"
-#include <algorithm>  // std::max
+#include "swipe.h"  // fullsw, GapPenalties, ScoreMatrix63, score_matrix_cell
+#include "span.h"  // Span
+#include "view.h"  // View
+#include <algorithm>  // std::fill_n, std::max
 #include <initializer_list>  // std::max({...})
 #include <cassert>
 #include <cstddef>  // std::size_t
-#include <cstring>  // memset
+#include <iterator>  // std::next
 
-auto fullsw(char const * dseq,
-	    char const * dend,
-	    char const * qseq,
-	    char const * qend,
-	    long * hearray,
-	    long const * score_matrix,
-	    long gap_open_extend,
-	    long gap_extend) -> long
+auto fullsw(View<char> const query_sequence,
+            View<char> const database_sequence,
+            ScoreMatrix63 const & score_matrix,
+            GapPenalties const gaps,
+            Span<long> const work) -> long
 {
-  long s = 0;
-  char const * dp = dseq;
-  assert(qend >= qseq);
-  memset(hearray, 0, 2 * sizeof(long) * static_cast<std::size_t>(qend - qseq));
-  
-  while (dp < dend)
+  assert(work.size() >= 2 * query_sequence.size());
+  long const gap_open_extend = gaps.open + gaps.extend;
+  long best_score = 0;
+  std::fill_n(work.begin(), 2 * query_sequence.size(), 0L);
+
+  for (auto const database_residue : database_sequence)
+  {
+    auto const row = static_cast<std::size_t>(database_residue);
+    long f_score = 0;  // gap in the query
+    long h_score = 0;  // diagonal, then the cell
+    auto * h_and_e = work.begin();
+
+    for (auto const query_residue : query_sequence)
     {
-      long f = 0;
-      long h = 0;
-      long * hep = hearray;
-      char const * qp = qseq;
-      long const * const sp = score_matrix + (*dp << 5);
-      
-      while (qp < qend)
-        {
-          long const n = *hep;
-          long e = *(hep+1);
-          h += sp[static_cast<int>(*qp)];
+      long const h_next_diagonal = *h_and_e;
+      long e_score = *std::next(h_and_e);  // gap in the database sequence
+      h_score += score_matrix[score_matrix_cell(row, static_cast<std::size_t>(query_residue))];
 
-          h = std::max({h, e, f, 0L});
-          s = std::max(h, s);
+      h_score = std::max({h_score, e_score, f_score, 0L});
+      best_score = std::max(h_score, best_score);
 
-          *hep = h;
-          e -= gap_extend;
-          f -= gap_extend;
-          h -= gap_open_extend;
+      *h_and_e = h_score;
+      e_score -= gaps.extend;
+      f_score -= gaps.extend;
+      h_score -= gap_open_extend;
 
-          e = std::max(h, e);
-          f = std::max(h, f);
+      e_score = std::max(h_score, e_score);
+      f_score = std::max(h_score, f_score);
 
-          *(hep+1) = e;
-          h = n;
-          hep += 2;
-          qp++;
-        }
-
-      dp++;
+      *std::next(h_and_e) = e_score;
+      h_score = h_next_diagonal;
+      h_and_e = std::next(h_and_e, 2);
     }
+  }
 
-  return s;
+  return best_score;
 }
 
