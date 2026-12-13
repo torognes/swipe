@@ -28,6 +28,10 @@
 
 #include <cstddef>  // std::size_t
 
+// swipe needs a 64-bit long (LP64: Linux, macOS, BSD, Cygwin): 63-bit
+// scores, packed sequence entries (seqno << 3)
+static_assert(sizeof(long) == 8, "swipe needs a 64-bit long (LP64)");
+
 // the size of the line buffers: a line of a score matrix, and the
 // first allocation (then the growth step) of a query sequence
 constexpr std::size_t line_buffer_size = 2048;
