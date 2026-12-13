@@ -300,6 +300,10 @@ auto blastdb::open(Parameters const & parameters) -> DatabasePtr
       auto const ai2 = db_read_alias(symbol_type, basename2.c_str());
       if (ai2 != nullptr)
       {
+	// the names of the second alias file are relative to its own
+	// directory (KI-48)
+	auto const path2 = get_path(basename2.c_str());
+
 	if ((ai->memb_bit != 0) && ((ai2->oidlist.size() != 1) || (ai2->dblist.size() != 1)))
 	{
 	  fatal("Illegal alias file (2).");
@@ -307,9 +311,9 @@ auto blastdb::open(Parameters const & parameters) -> DatabasePtr
 
 	for (std::size_t j = 0; j < ai2->dblist.size(); j++)
 	{
-	  auto const basename3 = addpath(database->path, ai2->dblist[j]);
+	  auto const basename3 = addpath(path2, ai2->dblist[j]);
 	  auto const mask = (ai->memb_bit != 0)
-	    ? VolumeMask{ai2.get(), addpath(database->path, ai2->oidlist[j])}
+	    ? VolumeMask{ai2.get(), addpath(path2, ai2->oidlist[j])}
 	    : VolumeMask{nullptr, std::string()};
 	  add_volume(*database, symbol_type, basename3, mask);
 	}

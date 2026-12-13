@@ -6,6 +6,12 @@
         * Fix: in the ParAlign XML output (-m 99), <totalCount> (the number
           of hits found) added up the hits of all the previous queries: it
           is now the number of hits of the query (KI-47)
+        * Fix: alias files (.pal, .nal): an absolute path in DBLIST or
+          OIDLIST is used as it is (the directory of the --db name was
+          put in front of it), and the names listed by an alias file
+          named in another alias file are relative to its own directory,
+          as with BLAST+ (they were relative to the first alias file)
+          (KI-48)
 
 2026-11-11  Frédéric Mahé  <frederic.mahe@cirad.fr>
         * Version 2.2.0
