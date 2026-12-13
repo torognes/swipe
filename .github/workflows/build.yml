@@ -103,7 +103,12 @@ jobs:
       matrix:
         build:
           - { name: gcc-release,   cxx: g++,     recipe: RELEASE=1 WERROR=1 }
-          - { name: gcc-debug,     cxx: g++,     recipe: DEBUG=1 }
+          # -O1 instead of the -O0 of the recipe (the sanitizers and the
+          # warnings stay): at -O0, the test-suite did not end in 60
+          # minutes (5 scripts of 12); -O1 runs it 2.7 times faster (8 min
+          # 13 s -> 3 min 03 s on x86-64). -O0 stays covered by the
+          # linux-x86_64 debug job
+          - { name: gcc-debug,     cxx: g++,     recipe: DEBUG=1 CXXFLAGS=-O1 }
           - { name: clang-release, cxx: clang++, recipe: RELEASE=1 WERROR=1 }
           - { name: gcc-generic,   cxx: g++,     recipe: RELEASE=1 WERROR=1 ARCH=generic }
 
