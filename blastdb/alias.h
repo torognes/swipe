@@ -26,7 +26,7 @@
 #ifndef SWIPE_BLASTDB_ALIAS_H
 #define SWIPE_BLASTDB_ALIAS_H
 
-#include "swipe.h"  // SymbolType
+#include "symbol_type.h"  // SymbolType
 #include <cstdint>  // std::int64_t
 #include <memory>  // std::unique_ptr
 #include <string>

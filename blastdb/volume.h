@@ -26,13 +26,15 @@
 #ifndef SWIPE_BLASTDB_VOLUME_H
 #define SWIPE_BLASTDB_VOLUME_H
 
-#include "swipe.h"  // SymbolType, UINT32, fatal
 #include "blastdb/alias.h"  // al_info_t
 #include "blastdb/byte_load.h"  // load_uint32_be
 #include "blastdb/file.h"  // FileRegion
+#include "fatal.h"  // fatal
+#include "symbol_type.h"  // SymbolType
 #include <array>
 #include <cassert>
 #include <climits>  // CHAR_BIT
+#include <cstddef>  // std::size_t
 #include <cstdint>  // std::int64_t, std::uint32_t, std::uint64_t
 #include <iterator>  // std::next
 #include <string>
