@@ -29,17 +29,16 @@
 #ifndef SWIPE_BLASTDB_BYTE_LOAD_H
 #define SWIPE_BLASTDB_BYTE_LOAD_H
 
-#include "swipe.h"  // UINT32
 #include "os_byteswap.h"  // bswap_32, bswap_64
-#include <cstdint>  // std::uint64_t
+#include <cstdint>  // std::uint32_t, std::uint64_t
 #include <cstring>  // std::memcpy
 
 // numbers stored in the database files, read at any alignment: a cast
 // to an integer pointer is undefined behaviour when the address is not
 // aligned (reported by UBSan), memcpy is not
-inline auto load_uint32_be(char const * const address) -> UINT32
+inline auto load_uint32_be(char const * const address) -> std::uint32_t
 {
-  UINT32 value = 0;
+  std::uint32_t value = 0;
   std::memcpy(&value, address, sizeof(value));
   return bswap_32(value);
 }

@@ -25,6 +25,11 @@
 #ifndef SWIPE_BLASTKAR_PARTIAL_H
 #define SWIPE_BLASTKAR_PARTIAL_H
 
+#include "view.h"  // View
+#include <array>
+#include <cstddef>  // std::size_t
+#include <cstdint>  // std::int32_t, std::int64_t
+
 // a row of statistical parameters (NCBI's tables: gap open, gap
 // extension, then the Karlin-Altschul parameters)
 constexpr std::size_t statistics_columns = 8;
@@ -59,7 +64,7 @@ struct BlastnTables
 };
 
 auto blast_matrix_values(char const * matrix) -> View<array_of_8>;
-auto blast_matrix_prefs(char const * matrix) -> View<Int4>;
+auto blast_matrix_prefs(char const * matrix) -> View<std::int32_t>;
 auto blastn_tables(long match_score, long mismatch_score) -> BlastnTables;
 
 // NCBI's length adjustment (the NCBI types are std::int32_t, std::int64_t
