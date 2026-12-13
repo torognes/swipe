@@ -53,6 +53,7 @@
 #include "query.h"
 #include "matrices.h"
 #include "align.h"
+#include "stats.h"
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;
@@ -322,41 +323,6 @@ struct Hit
 auto hits_gethit(QueryResults const & results, long i) -> Hit;
 
 auto hits_enter_align_hint(QueryResults & results, long i, long q_end, long d_end) -> void;
-
-// the scores of a nucleotide match and mismatch (blastn)
-struct BlastnScores
-{
-  long match;
-  long mismatch;
-};
-
-// the Karlin-Altschul parameters of a scoring system (NCBI tables)
-struct KarlinAltschul
-{
-  double lambda;
-  double K;
-  double H;
-  double alpha;
-  double beta;
-};
-
-// the parameters of a scoring system, if the NCBI tables have them
-struct StatisticsLookup
-{
-  bool found;
-  KarlinAltschul values;
-};
-
-// the default gap penalties of a score matrix, if it has some
-struct DefaultGaps
-{
-  bool found;
-  GapPenalties penalties;
-};
-
-auto stats_getparams_nt(BlastnScores scores, GapPenalties gaps) -> StatisticsLookup;
-auto stats_getparams(char const * matrix, GapPenalties gaps) -> StatisticsLookup;
-auto stats_getprefs(char const * matrix) -> DefaultGaps;
 
 // the NCBI integer types of blastkar_partial.ccc: 4 and 8 bytes
 using Int4 = std::int32_t;
