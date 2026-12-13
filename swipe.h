@@ -51,6 +51,7 @@
 #include "parameters.h"
 #include "translation.h"
 #include "query.h"
+#include "matrices.h"
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;
@@ -72,15 +73,6 @@ struct DatabaseSummary
   long longest = 0;  // the longest sequence (all the volumes)
   std::vector<long> volume_seqcounts;  // the sequences of each volume
 };
-
-// the score matrices are 32 x 32, row-major (symbol codes 0 to 31)
-constexpr std::size_t score_matrix_width = 32;
-
-inline auto score_matrix_cell(std::size_t const row, std::size_t const column) -> std::size_t
-{
-  assert((row < score_matrix_width) and (column < score_matrix_width));
-  return (row * score_matrix_width) + column;
-}
 
 // a date of the outputs ("%a, %e %b %Y %T UTC"): at most 29 characters,
 // "Wed, 30 Sep 2026 07:10:01 UTC", and the terminating NUL
@@ -260,29 +252,6 @@ auto mapheaders(HeaderReader & t, long firstseqno, long lastseqno) -> void;
 // sequence of a translated database (symtypes 3 and 4), without
 // translation
 constexpr long untranslated_frame = -1;
-
-// the score matrices of the search (matrices.cc): 32 x 32, aligned for
-// the SIMD kernels, in the four score widths of the search stages, and
-// the limits below which a 7-bit or 16-bit score is accepted
-constexpr std::size_t score_matrix_size = score_matrix_width * score_matrix_width;
-
-// the 63-bit score matrix (scores as long), as align() reads it
-using ScoreMatrix63 = std::array<long, score_matrix_size>;
-
-struct ScoreMatrices
-{
-  // the 7-bit and 16-bit scores (two's complement), as the kernels read them
-  alignas(vector_bytes) std::array<BYTE, score_matrix_size> score_7 {{}};
-  alignas(vector_bytes) std::array<BYTE, score_matrix_size> score_7t {{}};  // transposed
-  alignas(vector_bytes) std::array<WORD, score_matrix_size> score_16 {{}};
-  alignas(vector_bytes) ScoreMatrix63 score_63 {{}};
-  long limit_7 = 0;  // SCORELIMIT_7
-  long limit_16 = 0;  // SCORELIMIT_16
-};
-
-// the score matrices of the search (-M, or -r and -q for blastn), built
-// once by main()
-auto score_matrix_init(Parameters const & parameters) -> ScoreMatrices;
 
 namespace blastdb {
 
