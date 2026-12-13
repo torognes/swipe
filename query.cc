@@ -214,6 +214,14 @@ auto is_blank_line(std::string const & line) -> bool
     (line.find_first_not_of(" \t\r\n") == std::string::npos);
 }
 
+// a comment line, ignored wherever it is: it starts with ';' (the
+// comment lines of the original FASTA format) or '#' (GitHub #21)
+auto is_comment_line(std::string const & line) -> bool
+{
+  return (not line.empty()) and
+    ((line.front() == ';') or (line.front() == '#'));
+}
+
 // the same for the query (-Q), into a buffer resized to fit
 auto translate(View<char> const sequence, StrandFrame const where,
 	       std::array<char, translation_table_size> const & table,
@@ -268,8 +276,9 @@ auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrand
   // skip empty lines at the beginning of the file (KI-18): an empty
   // first line was read as an empty query, and the rest of the file
   // was ignored
-  // lines of white space are blank lines too (KI-49)
-  while (is_blank_line(reader->line))
+  // lines of white space are blank lines too, and comment lines are
+  // skipped as well (KI-49)
+  while (is_blank_line(reader->line) or is_comment_line(reader->line))
   {
     read_line(reader->input, reader->line);
   }
@@ -364,6 +373,13 @@ auto query_read(QueryReader & reader, Query & query) -> bool
 
   while((not reader.line.empty()) and (reader.line[0] != '>'))
   {
+    // a comment line is not part of the sequence (KI-49): its symbols
+    // were added to the query
+    if (is_comment_line(reader.line))
+    {
+      read_line(reader.input, reader.line);
+      continue;
+    }
     // up to a NUL, as the loop over c_str() it replaces
     for (char const character : as_c_string(reader.line))
     {

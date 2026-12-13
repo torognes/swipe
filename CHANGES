@@ -25,6 +25,10 @@
           '>')." A FASTQ file (GitHub #18), a sequence without header or
           any other file was read as a query without description, the
           characters that are not sequence symbols being ignored (KI-49)
+        * Fix: in a query file, the lines starting with ';' or '#' are
+          comments, ignored wherever they are (GitHub #21): they were
+          read as sequence lines, so their letters were added to the
+          query (#comment added COMMENT to a protein query) (KI-49)
 
 2026-11-11  Frédéric Mahé  <frederic.mahe@cirad.fr>
         * Version 2.2.0
