@@ -58,6 +58,7 @@
 #include "asnparse.h"
 #include "hits/xml_print.h"  // xml_putc
 #include "blastdb/database.h"
+#include "hits.h"
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;
@@ -96,54 +97,6 @@ struct SearchRun
   long compute7 = 0;  // sequences searched by the 7-bit stage
   struct time_info ti;
 };
-
-// the results of the search of a query (hits.cc, defined in
-// hits/hit_list.h): its best hits and their statistics, owned by work()
-// through a QueryResultsPtr
-struct QueryResults;
-
-struct QueryResultsDelete
-{
-  auto operator()(QueryResults * results) const noexcept -> void;
-};
-
-using QueryResultsPtr = std::unique_ptr<QueryResults, QueryResultsDelete>;
-
-// the results of the query (they hold a reference to it)
-auto hits_init(std::FILE * out, Parameters const & parameters,
-               DatabaseSummary const & summary, Query const & query) -> QueryResultsPtr;
-// strands and frames of a hit: query and database sequence
-struct HitStrands
-{
-  long qstrand;
-  long qframe;
-  long dstrand;
-  long dframe;
-};
-
-auto hits_enter(QueryResults & results, long seqno, long score,
-                HitStrands const & strands) -> void;
-auto hits_sort(QueryResults const & results) -> Buffer<long>;
-auto hits_keep_best(Parameters const & parameters, QueryResults & results) -> void;
-auto hits_getcount(QueryResults const & results) -> long;
-auto hits_align(Parameters const & parameters, ScoreMatrix63 const & scores,
-                QueryResults & results, blastdb::Reader & t, long i) -> void;
-auto hits_show_begin(std::FILE * out, OutputFormat view) -> void;
-auto hits_show_end(std::FILE * out, Parameters const & parameters, long queries) -> void;
-auto hits_show(std::FILE * out, Parameters const & parameters, ScoreMatrix63 const & scores,
-               Database const & database, QueryResults const & results,
-               SearchRun const & run) -> void;
-// a hit of the list: its database sequence, score, strands and frames
-struct Hit
-{
-  long seqno;
-  long score;
-  HitStrands strands;
-};
-
-auto hits_gethit(QueryResults const & results, long i) -> Hit;
-
-auto hits_enter_align_hint(QueryResults & results, long i, long q_end, long d_end) -> void;
 
 // the NCBI integer types of blastkar_partial.ccc: 4 and 8 bytes
 using Int4 = std::int32_t;
