@@ -356,9 +356,10 @@ auto worker(Parameters const & parameters, ScoreMatrices const & matrices,
 }  // anonymous namespace
 
 auto calc_chunks(View<long> const volume_sequences,
-		 long * volume_chunks,
+		 Span<long> const volume_chunks,
 		 Chunking const chunking) -> long
 {
+  assert(volume_chunks.size() == volume_sequences.size());
   long const par = chunking.threads;
   long const channels = chunking.channels;
 
@@ -556,7 +557,7 @@ auto prepare_search(Parameters const & parameters, DatabaseSummary const & summa
   }
 
   plan.maxchunksize = calc_chunks(make_view(plan.volseqs),
-                                  plan.volchunks.data(),
+                                  make_span(plan.volchunks),
                                   {parameters.threads, static_cast<long>(plan.kernel_bytes / sizeof(BYTE))});
 
   plan.volnext = next_bin_with_chunks(make_view(plan.volchunks).first(volcount), plan.volnext);

@@ -213,7 +213,7 @@ auto align_threads_init(Parameters const & parameters, AlignWork & work) -> void
   work.volseqs[unaligned_bin] += hits - aligned;
 
   work.maxchunksize = calc_chunks(make_view(work.volseqs),
-                                  work.volchunks.data(),
+                                  make_span(work.volchunks),
                                   {parameters.threads, static_cast<long>(work.kernel_bytes / sizeof(WORD))});
 
   work.alignedhits = 0;

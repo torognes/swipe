@@ -195,7 +195,7 @@ struct Chunking
 // the chunks of each volume (or bin) of volume_sequences, written to
 // volume_chunks (as many entries); returns the size of the largest one
 auto calc_chunks(View<long> volume_sequences,
-		 long * volume_chunks,
+		 Span<long> volume_chunks,
 		 Chunking chunking) -> long;
 
 // the query tables (qtables: data.qtable) and
