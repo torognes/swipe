@@ -238,6 +238,31 @@ auto add_volume_totals(DatabaseSummary & summary, Volume const & volume) -> void
   summary.longest = std::max(volume.longest(), summary.longest);
 }
 
+// the mask of a volume: the alias file that names it, and its oid list
+// file (no alias: no mask)
+struct VolumeMask
+{
+  al_info_t const * alias;
+  std::string oid_file;
+};
+
+// a volume of the database, opened, with its mask, and its totals
+// added to the totals of the database
+auto add_volume(Database & database, SymbolType const symbol_type,
+                std::string const & basename, VolumeMask const & mask) -> void
+{
+  auto & volume = database.volumes.add();
+  volume.open(symbol_type, basename.c_str());
+
+  if (mask.alias != nullptr)
+  {
+    volume.set_mask(*mask.alias, mask.oid_file);
+    volume.open_mask();
+  }
+
+  add_volume_totals(database.summary, volume);
+}
+
 }  // anonymous namespace
 
 auto blastdb::open(Parameters const & parameters) -> DatabasePtr
@@ -278,18 +303,10 @@ auto blastdb::open(Parameters const & parameters) -> DatabasePtr
 	for (std::size_t j = 0; j < ai2->dblist.size(); j++)
 	{
 	  auto const basename3 = addpath(database->path, ai2->dblist[j]);
-	  
-	  auto * const v = & database->volumes.add();
-	  v->open(symbol_type, basename3.c_str());
-	  
-	  if (ai->memb_bit != 0)
-	  {
-	    v->set_mask(*ai2, addpath(database->path, ai2->oidlist[j]));
-	    v->open_mask();
-	  }
-
-
-	  add_volume_totals(database->summary, *v);
+	  auto const mask = (ai->memb_bit != 0)
+	    ? VolumeMask{ai2.get(), addpath(database->path, ai2->oidlist[j])}
+	    : VolumeMask{nullptr, std::string()};
+	  add_volume(*database, symbol_type, basename3, mask);
 	}
       }
       else
@@ -305,32 +322,19 @@ auto blastdb::open(Parameters const & parameters) -> DatabasePtr
 	    fatal("Illegal alias file (1).");
 	  }
 
-	auto * const v = & database->volumes.add();
-	v->open(symbol_type, basename2.c_str());
-	
-	if (ai->memb_bit != 0)
-	{
-	  v->set_mask(*ai, addpath(database->path, ai->oidlist[i]));
-	  v->open_mask();
-	}
-
-
-	add_volume_totals(database->summary, *v);
+	auto const mask = (ai->memb_bit != 0)
+	  ? VolumeMask{ai.get(), addpath(database->path, ai->oidlist[i])}
+	  : VolumeMask{nullptr, std::string()};
+	add_volume(*database, symbol_type, basename2, mask);
       }
       
     }
   }
   else
   {
-    auto * const v = & database->volumes.add();
-    v->open(symbol_type, basename);
-    
-
-
+    add_volume(*database, symbol_type, basename, {nullptr, std::string()});
     database->memb_bit = 0;
     database->summary.title    = database->volumes.at(0).title();
-    add_volume_totals(database->summary, *v);
-
   }
   
   database->summary.version  = database->volumes.at(0).version();
