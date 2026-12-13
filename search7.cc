@@ -27,10 +27,12 @@
 // transposing the score matrix rows (unpacks). The search loop is
 // shared with the SSSE3 version (search7_shared.h).
 
-#include "swipe.h"
 #include "search_kernels.h"  // the prototype of the kernel
 #include "arch/intrinsics_to_functions.h"  // v128_t, as_v128, v_load, v_load_64, v_store, v_merge_*
 #include "search7_shared.h"  // search7_blocks(), channels_7_sse, depth_7
+#include "basics.h"  // BYTE
+#include "blastdb/database.h"  // blastdb::SequenceReader
+#include "matrices.h"  // score_matrix_width
 #include <array>
 #include <cstddef>  // std::ptrdiff_t, std::size_t
 #include <iterator>  // std::next

@@ -23,9 +23,12 @@
     PO Box 1080 Blindern, NO-0316 Oslo, Norway
 */
 
-#include "swipe.h"
 #include "fatal_allocator.h"  // Buffer
 #include "view.h"  // View
+#include "align.h"  // AlignmentRegion, align
+#include "fatal.h"  // fatal
+#include "gap_penalties.h"  // GapPenalties
+#include "matrices.h"  // score_matrix_cell, ScoreMatrix63
 #include <algorithm>  // std::fill_n, std::max
 #include <cassert>
 #include <initializer_list>  // std::max({...})

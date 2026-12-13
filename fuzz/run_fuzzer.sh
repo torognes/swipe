@@ -43,7 +43,7 @@ fi
 # replaces operator new and delete (see fuzz_asnparse.cc)
 FLAGS=(-std=c++11 -fsized-deallocation -g -O1 -fno-omit-frame-pointer -pthread
        "-fsanitize=fuzzer,address,undefined" -fno-sanitize-recover=undefined
-       -Wall -Wextra)
+       -Wall -Wextra -iquote "${FUZZ_DIR}/..")
 "${CXX}" "${FLAGS[@]}" \
          -o "${BUILD_DIR}/fuzz_asnparse" \
          "${FUZZ_DIR}/fuzz_asnparse.cc" "${FUZZ_DIR}/../asnparse.cc"

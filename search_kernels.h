@@ -37,7 +37,10 @@
 #ifndef SWIPE_SEARCH_KERNELS_H
 #define SWIPE_SEARCH_KERNELS_H
 
-#include "swipe.h"  // BYTE, WORD, Span, View, blastdb::SequenceReader, blastdb::SequenceReaderPtr
+#include "basics.h"  // BYTE, WORD
+#include "blastdb/database.h"  // blastdb::SequenceReader, blastdb::SequenceReaderPtr
+#include "span.h"  // Span
+#include "view.h"  // View
 
 // the parameters of a kernel call, in three groups (cells: BYTE for the
 // 7-bit kernels, WORD for the 16-bit kernels)

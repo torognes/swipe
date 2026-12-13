@@ -25,10 +25,13 @@
 
 // the database dump (-N): each sequence with its deflines, in FASTA
 
-#include "swipe.h"
 #include "print_view.h"  // as_c_string, fprint
 #include "symbol_type.h"  // database_is_nucleotide, database_is_translated, SymbolType
 #include "view.h"  // View
+#include "blastdb/database.h"  // blastdb::SequenceReader, blastdb::getheader, blastdb::getsequence, blastdb::mapheaders, ...
+#include "parameters.h"  // DumpMode, GiNumbers
+#include "strands.h"  // StrandFrame
+#include "symbols.h"  // sym_ncbi_aa, sym_ncbi_nt16u, sym_sound
 #include <algorithm>  // std::min
 #include <cstddef>  // std::size_t
 #include <cstdio>  // std::FILE

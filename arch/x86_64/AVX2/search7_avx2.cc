@@ -28,11 +28,15 @@
 // (cpu_features.avx2): the same algorithm as search7_ssse3(), twice
 // as many channels.
 
-#include "swipe.h"
 #include "search_kernels.h"  // the prototype of the kernel
 #include "arch/x86_64/intrinsics_to_functions.h"  // v256_t, v256_load, v256_store, v256_shuffle_8, ...
 #include "align_cells.h"  // Ops_7_avx2, align_cells(), No_mask, Mask
 #include "view.h"  // View
+#include "basics.h"  // BYTE
+#include "blastdb/database.h"  // blastdb::SequenceReader, blastdb::getsequence
+#include "kernel_sizes.h"  // channels_7_avx2, hearray_row_bytes_avx2
+#include "matrices.h"  // score_matrix_width
+#include "strands.h"  // entry_seqno, entry_where
 #include <array>
 #include <cstddef>  // std::ptrdiff_t, std::size_t
 #include <cstring>  // std::memset

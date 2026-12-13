@@ -23,9 +23,10 @@
     PO Box 1080 Blindern, NO-0316 Oslo, Norway
 */
 
-#include "swipe.h"
 #include "blastkar_partial.h"  // array_of_8, blast_matrix_prefs, blast_matrix_values, blastn_tables, BlastnColumn, MatrixColumn, value_of
 #include "view.h"  // View
+#include "gap_penalties.h"  // GapPenalties
+#include "stats.h"  // StatisticsLookup, DefaultGaps, BlastnScores, stats_getparams, ...
 #include <algorithm>  // std::find_if
 #include <cmath>
 #include <cstddef>  // std::size_t

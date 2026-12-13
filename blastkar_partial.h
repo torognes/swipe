@@ -68,7 +68,7 @@ auto blast_matrix_prefs(char const * matrix) -> View<std::int32_t>;
 auto blastn_tables(long match_score, long mismatch_score) -> BlastnTables;
 
 // NCBI's length adjustment (the NCBI types are std::int32_t, std::int64_t
-// and double, see swipe.h); documented in blastkar_partial.cc
+// and double, see blastkar_partial.cc); documented in blastkar_partial.cc
 auto BlastComputeLengthAdjustment(double K,
                                   double logK,
                                   double alpha_d_lambda,

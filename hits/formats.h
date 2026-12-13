@@ -26,9 +26,14 @@
 #ifndef SWIPE_HITS_FORMATS_H
 #define SWIPE_HITS_FORMATS_H
 
-#include "swipe.h"  // Parameters, ScoreMatrix63, SearchRun, DatabaseSummary, blastdb::HeaderReader
+#include "swipe.h"  // SearchRun
 #include "hits/hit_list.h"  // QueryResults
 #include "print_view.h"  // fprint, fprint_integer
+#include "blastdb/database.h"  // blastdb::HeaderReader, DatabaseSummary
+#include "matrices.h"  // ScoreMatrix63
+#include "parameters.h"  // Parameters
+#include "strands.h"  // strand_sign
+#include <cstdio>  // std::FILE
 
 namespace hits {
 

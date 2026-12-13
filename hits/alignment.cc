@@ -24,12 +24,17 @@
 */
 
 #include "hits/alignment.h"
-#include "swipe.h"
 #include "decimal_digits.h"  // decimal::Buffer, decimal::to_decimal
 #include "print_view.h"  // as_c_string, fprint, fprint_integer, fprint_spaces
 #include "hits/hit_list.h"  // hits::hit_entry
 #include "symbol_type.h"  // database_is_translated, query_is_translated, SymbolType
 #include "view.h"  // View
+#include "basics.h"  // decimal_base
+#include "fatal.h"  // fatal
+#include "matrices.h"  // ScoreMatrix63, score_matrix_cell
+#include "parameters.h"  // Parameters
+#include "strands.h"  // codon_length, frame_index, strand_index
+#include "symbols.h"  // sym_ncbi_aa, sym_ncbi_nt16, sym_sound
 #include <algorithm>  // std::transform
 #include <array>
 #include <cassert>

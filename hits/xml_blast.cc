@@ -24,13 +24,17 @@
 */
 
 #include "hits/formats.h"
-#include "swipe.h"
+#include "swipe.h"  // swipe_name_and_version, SearchRun
 #include "hits/alignment.h"  // aligned_hit, whole_align
 #include "hits/xml_print.h"  // xml_print
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
 #include "hits/hit_list.h"  // hits::bit_score_of, hits::expect_value_of, hits::hit_entry
 #include "symbol_type.h"  // database_is_translated, query_is_nucleotide, query_is_translated, SymbolType
 #include "view.h"  // make_view, View
+#include "blastdb/database.h"  // blastdb::HeaderReader, blastdb::parse_header
+#include "matrices.h"  // ScoreMatrix63
+#include "parameters.h"  // Parameters
+#include "query.h"  // Query
 #include <algorithm>  // std::transform
 #include <cassert>
 #include <cctype>  // std::toupper

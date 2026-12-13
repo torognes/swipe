@@ -26,8 +26,11 @@
 #ifndef SWIPE_HITS_ALIGNMENT_H
 #define SWIPE_HITS_ALIGNMENT_H
 
-#include "swipe.h"  // Parameters, ScoreMatrix63, SymbolType, default_symtype
 #include "hits/hit_list.h"  // QueryResults
+#include "matrices.h"  // ScoreMatrix63
+#include "parameters.h"  // default_symtype, Parameters
+#include "symbol_type.h"  // SymbolType
+#include <cstdio>  // std::FILE
 #include <string>
 
 // the alignment of a hit, for the printers of the output formats

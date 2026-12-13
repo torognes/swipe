@@ -33,13 +33,17 @@
 // score profile is built by table lookups (vrgather) in a transposed
 // copy of the score matrix, as in arch/riscv64/search7_rvv.cc.
 
-#include "swipe.h"
 #include "search_kernels.h"  // the prototypes of the kernels
 
 #ifdef __riscv_vector
 
 #include "arch/riscv64/align_cells_rvv.h"  // align_rvv256_16(), align_rvv256_16_single(), v256_bytes_t
 #include "view.h"  // View
+#include "basics.h"  // WORD, BYTE
+#include "blastdb/database.h"  // blastdb::SequenceReader, blastdb::getsequence, blastdb::mapsequences, blastdb::SequenceReaderPtr
+#include "kernel_sizes.h"  // channels_16_avx2
+#include "matrices.h"  // score_matrix_width, score_matrix_cell, score_matrix_size
+#include "strands.h"  // entry_seqno, entry_where
 #include <riscv_vector.h>
 #include <array>
 #include <cassert>

@@ -25,10 +25,19 @@
 
 #include "search_data.h"
 #include "arch/search_dispatch.h"  // kernel_vector_bytes, search7_dispatch, search16_dispatch
-#include "swipe.h"  // Parameters, Query, Database, QueryResults, ScoreMatrices, blastdb, fullsw
+#include "swipe.h"  // SearchRun
 #include "symbol_type.h"  // SymbolType, query_is_nucleotide, query_is_translated, database_is_translated
 #include "span.h"  // make_span
 #include "view.h"  // View, make_view
+#include "align.h"  // fullsw
+#include "basics.h"  // BYTE, WORD
+#include "blastdb/database.h"  // Database, blastdb::check_inclusion, blastdb::getsequence, blastdb::make_reader, ...
+#include "hits.h"  // QueryResults, hits_enter, HitStrands
+#include "kernel_sizes.h"  // hearray_row_bytes_of
+#include "matrices.h"  // ScoreMatrices, score_matrix_width
+#include "parameters.h"  // Parameters, searches_strand, QueryStrands
+#include "query.h"  // Query
+#include "strands.h"  // frame_index, plus_strand, minus_strand, last_reading_frame, ...
 #include <algorithm>  // std::copy_n, std::max, std::max_element, std::min, std::transform
 #include <array>
 #include <cassert>

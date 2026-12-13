@@ -35,8 +35,10 @@
 #ifndef SWIPE_ARCH_SEARCH_DISPATCH_H
 #define SWIPE_ARCH_SEARCH_DISPATCH_H
 
-#include "swipe.h"  // BYTE, WORD, ScoreMatrices, blastdb::SequenceReader, blastdb::SequenceReaderPtr
 #include "search_kernels.h"  // KernelQuery, KernelBuffers, KernelBatch
+#include "basics.h"  // WORD, BYTE
+#include "blastdb/database.h"  // blastdb::SequenceReader, blastdb::SequenceReaderPtr
+#include "matrices.h"  // ScoreMatrices
 #include <cstddef>  // std::size_t
 
 

@@ -24,7 +24,6 @@
 
 // swipe: compiled as its own translation unit (it was #included by
 // stats.cc); the NCBI names used below
-#include "swipe.h"
 #include "ignore_case.h"  // equal_ignoring_case
 #include "blastkar_partial.h"  // array_of_8, BlastnTables
 #include "view.h"  // make_view, View
@@ -32,6 +31,11 @@
 #include <array>
 #include <cmath>  // std::ceil, std::log, std::sqrt
 #include <cstdint>  // std::int32_t, std::int64_t
+
+// the NCBI integer types: 4 and 8 bytes
+using Int4 = std::int32_t;
+using Int8 = std::int64_t;
+using Nlm_FloatHi = double;
 
 constexpr Int4 BLAST_MATRIX_NOMINAL = 0;
 constexpr Int4 BLAST_MATRIX_BEST = 1;

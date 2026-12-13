@@ -23,7 +23,6 @@
     PO Box 1080 Blindern, NO-0316 Oslo, Norway
 */
 
-#include "swipe.h"
 #include "blastdb/alias.h"  // al_info_t, db_read_alias, get_path, addpath
 #include "blastdb/file.h"  // FileRegion
 #include "blastdb/volume.h"  // MappedFile, Volume, VolumeTable, uint32_bytes
@@ -32,6 +31,15 @@
 #include "span.h"  // make_span, Span
 #include "symbol_type.h"  // database_is_nucleotide, database_is_translated, SymbolType
 #include "view.h"  // View
+#include "asnparse.h"  // Parser, HeaderLayout, parse_getdeflinecount, parse_getdeflines
+#include "basics.h"  // byte_values
+#include "blastdb/database.h"  // DatabaseSummary, blastdb::getheader, blastdb::check_inclusion, blastdb::parse_header, ...
+#include "fatal.h"  // fatal
+#include "kernel_sizes.h"  // max_channels
+#include "parameters.h"  // TaxidInfo, GiNumbers
+#include "strands.h"  // StrandFrame, codon_length
+#include "taxid_filter.h"  // TaxidFilter
+#include "translation.h"  // translation_table_size, reverse_complement, translate_codons
 #include <algorithm>  // std::fill, std::max
 #include <array>
 #include <cassert>

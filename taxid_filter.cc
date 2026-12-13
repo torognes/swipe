@@ -23,8 +23,10 @@
     PO Box 1080 Blindern, NO-0316 Oslo, Norway
 */
 
-#include "swipe.h"  // TaxidFilter, decimal_base, fatal
 #include "input_file.h"  // InputFile
+#include "basics.h"  // decimal_base
+#include "fatal.h"  // fatal
+#include "taxid_filter.h"  // TaxidFilter
 #include <algorithm>  // std::all_of
 #include <cctype>  // std::isdigit, std::isspace
 #include <climits>  // CHAR_BIT

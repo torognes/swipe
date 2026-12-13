@@ -24,11 +24,15 @@
 */
 
 #include "hits/formats.h"
-#include "swipe.h"
+#include "swipe.h"  // swipe_name_and_version
 #include "hits/alignment.h"  // aligned_hit, count_align
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
 #include "hits/hit_list.h"  // hits::bit_score_of, hits::expect_value_of, hits::hit_entry, hits::percentage, hits::query_id
 #include "view.h"  // make_view
+#include "asnparse.h"  // DeflineText, HeaderLayout
+#include "blastdb/database.h"  // blastdb::HeaderReader, blastdb::showheader
+#include "matrices.h"  // ScoreMatrix63
+#include "parameters.h"  // GiNumbers, Parameters
 #include <cstdio>  // fprintf, std::FILE
 #include <string>
 

@@ -24,13 +24,16 @@
 */
 
 #include "hits/formats.h"
-#include "swipe.h"
 #include "hits/alignment.h"  // aligned_hit, whole_align
 #include "hits/xml_print.h"  // xml_print
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
 #include "hits/hit_list.h"  // hits::hit_entry, hits::query_id
 #include "symbol_type.h"  // database_is_translated
 #include "view.h"  // make_view
+#include "asnparse.h"  // Escaping, HeaderLayout
+#include "blastdb/database.h"  // blastdb::HeaderReader, blastdb::showheader
+#include "matrices.h"  // ScoreMatrix63
+#include "parameters.h"  // Parameters
 #include <cstdio>  // std::FILE
 #include <string>
 

@@ -23,11 +23,18 @@
     PO Box 1080 Blindern, NO-0316 Oslo, Norway
 */
 
-#include "swipe.h"
+#include "swipe.h"  // time_info, swipe_name_and_version, gcups, SearchRun
 #include "arch/cpu_features.h"  // cpu_features_check
 #include "search_data.h"  // prepare_search, run_threads, align_threads
 #include "print_view.h"  // as_c_string, fprint
 #include "symbol_type.h"  // SymbolType
+#include "blastdb/database.h"  // blastdb::summary, blastdb::make_reader, blastdb::open, blastdb::show_fasta, ...
+#include "fatal.h"  // fatal
+#include "hits.h"  // hits_init, hits_keep_best, hits_show, hits_show_begin, ...
+#include "kernel_sizes.h"  // vector_bytes_avx2
+#include "matrices.h"  // score_matrix_init, ScoreMatrices
+#include "parameters.h"  // OutputFormat, Parameters, QueryStrands, args_init, ...
+#include "query.h"  // Query, query_init, query_read
 #include <cassert>
 #include <chrono>  // std::chrono::steady_clock
 #include <cstddef>  // size_t

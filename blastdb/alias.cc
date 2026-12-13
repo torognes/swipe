@@ -24,9 +24,10 @@
 */
 
 #include "blastdb/alias.h"
-#include "swipe.h"  // SymbolType, decimal_base, fatal
 #include "input_file.h"  // InputFile
 #include "symbol_type.h"  // database_is_nucleotide, SymbolType
+#include "basics.h"  // decimal_base
+#include "fatal.h"  // fatal
 #include <array>
 #include <cerrno>  // errno, ERANGE
 #include <cstddef>  // std::ptrdiff_t, std::size_t
