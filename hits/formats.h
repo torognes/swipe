@@ -28,8 +28,17 @@
 
 #include "swipe.h"  // Parameters, ScoreMatrix63, SearchRun, DatabaseSummary, blastdb::HeaderReader
 #include "hits/hit_list.h"  // QueryResults
+#include "print_view.h"  // fprint, fprint_integer
 
 namespace hits {
+
+// a reading frame in the outputs: the mark of its strand and its
+// number (1 to 3), e.g. -2
+inline auto fprint_frame(std::FILE * out, long const strand, long const frame) -> void
+{
+  fprint(out, strand_sign(strand));
+  fprint_integer(out, frame + 1);
+}
 
 // the output formats (-m): each prints the results of a query, and
 // some a head before the first query and an end after the last one

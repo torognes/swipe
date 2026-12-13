@@ -64,6 +64,27 @@ struct WorkChunk
   long last;
 };
 
+// strands first_strand to last_strand, and frames first_frame to
+// last_frame of each (bounds included)
+struct FrameRange
+{
+  long first_strand;
+  long last_strand;
+  long first_frame;
+  long last_frame;
+};
+
+// the strands and frames searched, of the query (blastn: its strands;
+// blastx and tblastx: its frames) and of the database sequences
+// (tblastn and tblastx: their frames)
+struct SearchedFrames
+{
+  FrameRange query;
+  FrameRange database;
+};
+
+auto searched_frames(Parameters const & parameters) noexcept -> SearchedFrames;
+
 struct search_data
 {
   blastdb::Reader dbt;
@@ -90,8 +111,7 @@ struct search_data
 
   WorkChunk seqs;  // the database sequences of search_chunk()
 
-  long qstrand1, qstrand2, qframe1, qframe2;
-  long dstrand1, dstrand2, dframe1, dframe2;
+  SearchedFrames frames;
 };
 
 // the first bin (volume, or bin of hits) from 'first' on with chunks

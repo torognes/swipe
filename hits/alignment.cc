@@ -158,13 +158,13 @@ auto AlignmentLines::putalignop(std::FILE * const out, AlignmentOperation const 
       {
 	if (hit.q_strand != 0)
 	{
-	  q1 = hit.q_len_nt - (3*q_start) - hit.q_frame;
-	  q2 = hit.q_len_nt - (3*q_pos) - hit.q_frame + 1;
+	  q1 = hit.q_len_nt - (codon_length * q_start) - hit.q_frame;
+	  q2 = hit.q_len_nt - (codon_length * q_pos) - hit.q_frame + 1;
 	}
 	else
 	{
-	  q1 = (3*q_start) + hit.q_frame + 1;
-	  q2 = (3*q_pos) + hit.q_frame;
+	  q1 = (codon_length * q_start) + hit.q_frame + 1;
+	  q2 = (codon_length * q_pos) + hit.q_frame;
 	}
       }
       
@@ -172,13 +172,13 @@ auto AlignmentLines::putalignop(std::FILE * const out, AlignmentOperation const 
       {
 	if (hit.d_strand != 0)
 	{
-	  d1 = hit.d_len_nt - (3*d_start) - hit.d_frame;
-	  d2 = hit.d_len_nt - (3*d_pos) - hit.d_frame + 1;
+	  d1 = hit.d_len_nt - (codon_length * d_start) - hit.d_frame;
+	  d2 = hit.d_len_nt - (codon_length * d_pos) - hit.d_frame + 1;
 	}
 	else
 	{
-	  d1 = (3*d_start) + hit.d_frame + 1;
-	  d2 = (3*d_pos) + hit.d_frame;
+	  d1 = (codon_length * d_start) + hit.d_frame + 1;
+	  d2 = (codon_length * d_pos) + hit.d_frame;
 	}
       }
 
@@ -298,13 +298,13 @@ auto aligned_hit(Parameters const & parameters, ScoreMatrix63 const & scores,
   {
     if (hit.q_strand != 0)
     {
-      hit.q_first = query.nt[0].len - 1 - (3 * hit.q_first) - hit.q_frame;
-      hit.q_last = query.nt[0].len - 1 - (3 * hit.q_last) - hit.q_frame - 2;
+      hit.q_first = query.nt[0].len - 1 - (codon_length * hit.q_first) - hit.q_frame;
+      hit.q_last = query.nt[0].len - 1 - (codon_length * hit.q_last) - hit.q_frame - (codon_length - 1);
     }
     else
     {
-      hit.q_first = (3 * hit.q_first) + hit.q_frame;
-      hit.q_last = (3 * hit.q_last) + hit.q_frame + 2;
+      hit.q_first = (codon_length * hit.q_first) + hit.q_frame;
+      hit.q_last = (codon_length * hit.q_last) + hit.q_frame + (codon_length - 1);
     }
   }
   
@@ -312,13 +312,13 @@ auto aligned_hit(Parameters const & parameters, ScoreMatrix63 const & scores,
   {
     if (hit.d_strand != 0)
     {
-      hit.d_first = hit.d_len_nt - 1 - (3 * hit.d_first) - hit.d_frame;
-      hit.d_last = hit.d_len_nt - 1 - (3 * hit.d_last) - hit.d_frame - 2;
+      hit.d_first = hit.d_len_nt - 1 - (codon_length * hit.d_first) - hit.d_frame;
+      hit.d_last = hit.d_len_nt - 1 - (codon_length * hit.d_last) - hit.d_frame - (codon_length - 1);
     }
     else
     {
-      hit.d_first = (3 * hit.d_first) + hit.d_frame;
-      hit.d_last = (3 * hit.d_last) + hit.d_frame + 2;
+      hit.d_first = (codon_length * hit.d_first) + hit.d_frame;
+      hit.d_last = (codon_length * hit.d_last) + hit.d_frame + (codon_length - 1);
     }
   }
 

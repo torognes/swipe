@@ -387,7 +387,7 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
       long qlen = query.aa[0].len;
       if ((parameters.symtype == SymbolType::blastx) || (parameters.symtype == SymbolType::tblastx))
       {
-	qlen = query.nt[0].len / 3;
+	qlen = query.nt[0].len / codon_length;
       }
 
       std::int64_t dlen = 0;
@@ -399,7 +399,7 @@ auto hits_init(std::FILE * const out, Parameters const & parameters,
       {
 	if ((parameters.symtype == SymbolType::tblastn) || (parameters.symtype == SymbolType::tblastx))
 	{
-	  dlen = symcount / 3;
+	  dlen = symcount / codon_length;
 	}
 	else
 	{
