@@ -24,7 +24,6 @@
 
 // swipe: compiled as its own translation unit (it was #included by
 // stats.cc); the NCBI names used below
-#include "swipe.h"
 #include "ignore_case.h"  // equal_ignoring_case
 #include "blastkar_partial.h"  // array_of_8, BlastnTables
 #include "view.h"  // make_view, View

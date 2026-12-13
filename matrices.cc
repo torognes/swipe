@@ -23,10 +23,14 @@
     PO Box 1080 Blindern, NO-0316 Oslo, Norway
 */
 
-#include "swipe.h"
 #include "ignore_case.h"  // equal_ignoring_case
 #include "input_file.h"  // InputFile
 #include "symbol_type.h"  // SymbolType
+#include "basics.h"  // line_buffer_size, BYTE, byte_values, decimal_base, ...
+#include "fatal.h"  // fatal
+#include "matrices.h"  // score_matrix_cell, score_matrix_width, ScoreMatrices, ScoreMatrix63, ...
+#include "parameters.h"  // Parameters
+#include "symbols.h"  // nucleotide_codes, map_ncbi_aa, map_sound
 #include <algorithm>  // std::find_if, std::min, std::max, std::minmax_element
 #include <array>
 #include <cassert>

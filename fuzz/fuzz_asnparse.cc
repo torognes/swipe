@@ -41,7 +41,12 @@
 // own parser, so that a crash reproduces from its input alone, and
 // LeakSanitizer stays on: a leak on a path without fatal() is real.
 
-#include "../swipe.h"
+#include "asnparse.h"  // HeaderLayout, parse_header, parse_getdeflines, parser_create, ...
+#include "fatal.h"  // fatal
+#include "hits/xml_print.h"  // xml_putc
+#include "parameters.h"  // GiNumbers, TaxidInfo
+#include "taxid_filter.h"  // TaxidFilter
+#include "view.h"  // View
 #include <climits>  // LONG_MAX
 #include <csetjmp>
 #include <cstddef>  // std::size_t, std::max_align_t
@@ -114,7 +119,7 @@ auto free_listed_blocks() -> void
 }  // namespace
 
 // TaxidFilter is defined in taxid_filter.cc, not linked here: its members
-// (but is_active(), inline in swipe.h) are defined by the harness. Every taxid passes (swipe without -x),
+// (but is_active(), inline in taxid_filter.h) are defined by the harness. Every taxid passes (swipe without -x),
 // or one in two (with -x: read() makes the filter active)
 auto TaxidFilter::check(long const taxid) const -> bool
 {

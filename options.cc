@@ -23,11 +23,18 @@
     PO Box 1080 Blindern, NO-0316 Oslo, Norway
 */
 
-#include "swipe.h"
+#include "swipe.h"  // swipe_name_and_version
 #include "arch/cpu_features.h"  // cpu_features_show
 #include "ignore_case.h"  // equal_ignoring_case
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
 #include "symbol_type.h"  // database_is_translated, query_is_nucleotide, query_is_translated, SymbolType
+#include "basics.h"  // decimal_base
+#include "blastdb/database.h"  // DatabaseSummary
+#include "fatal.h"  // fatal
+#include "parameters.h"  // QueryStrands, OutputFormat, Parameters, GiNumbers, ...
+#include "query.h"  // Query, query_show
+#include "stats.h"  // stats_getprefs
+#include "translation.h"  // gencode_names, gencode_count
 #include <algorithm>  // std::find_if
 #include <array>
 #include <cassert>

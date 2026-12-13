@@ -26,9 +26,16 @@
 #include "search_data.h"
 #include "arch/search_dispatch.h"  // kernel_vector_bytes, search16s_dispatch
 #include "fatal_allocator.h"  // Buffer
-#include "swipe.h"  // Parameters, Query, Database, QueryResults, ScoreMatrices, blastdb, hits_*
 #include "span.h"  // make_span
 #include "view.h"  // make_view
+#include "basics.h"  // WORD, BYTE
+#include "blastdb/database.h"  // Database, blastdb::make_reader, blastdb::make_sequence_reader, blastdb::SequenceReaderPtr
+#include "hits.h"  // QueryResults, hits_gethit, hits_align, hits_enter_align_hint, ...
+#include "kernel_sizes.h"  // hearray_row_bytes_of
+#include "matrices.h"  // ScoreMatrices
+#include "parameters.h"  // Parameters
+#include "query.h"  // Query
+#include "strands.h"  // frame_index, frame_count, pack_entry
 #include <algorithm>  // std::generate, std::min
 #include <array>
 #include <cassert>

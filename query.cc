@@ -23,12 +23,18 @@
     PO Box 1080 Blindern, NO-0316 Oslo, Norway
 */
 
-#include "swipe.h"
 #include "print_view.h"  // as_c_string, fprint, fprint_spaces
 #include "fatal_allocator.h"  // Buffer
 #include "span.h"  // make_span, Span
 #include "symbol_type.h"  // query_is_nucleotide, query_is_translated, SymbolType
 #include "view.h"  // View
+#include "basics.h"  // byte_values, line_buffer_size
+#include "fatal.h"  // fatal
+#include "parameters.h"  // QueryStrands, searches_strand
+#include "query.h"  // Query, QueryReaderPtr, query_init, query_read, ...
+#include "strands.h"  // codon_length, StrandFrame, frame_index, last_reading_frame, ...
+#include "symbols.h"  // nucleotide_codes, ntcompl, map_ncbi_aa, map_ncbi_nt16, ...
+#include "translation.h"  // translation_table_size, revcompl, reverse_complement, translate_codons, ...
 #include <algorithm>  // std::min, std::transform
 #include <array>
 #include <cassert>

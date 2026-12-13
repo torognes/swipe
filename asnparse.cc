@@ -23,9 +23,13 @@
     PO Box 1080 Blindern, NO-0316 Oslo, Norway
 */
 
-#include "swipe.h"
 #include "print_view.h"  // fprint, fprint_spaces
 #include "view.h"  // make_view, View
+#include "asnparse.h"  // Parser, DeflineText, HeaderLayout, parse_getdeflinecount, ...
+#include "fatal.h"  // fatal
+#include "hits/xml_print.h"  // xml_putc
+#include "parameters.h"  // GiNumbers, TaxidInfo
+#include "taxid_filter.h"  // TaxidFilter
 #include <algorithm>  // std::min
 #include <array>
 #include <cassert>

@@ -30,10 +30,18 @@
 #ifndef SWIPE_SEARCH_DATA_H
 #define SWIPE_SEARCH_DATA_H
 
-#include "swipe.h"
+#include "swipe.h"  // SearchRun
 #include "fatal_allocator.h"  // Buffer
 #include "span.h"  // Span
 #include "view.h"  // View
+#include "basics.h"  // BYTE
+#include "blastdb/database.h"  // blastdb::Reader, blastdb::SequenceReaderPtr, DatabaseSummary
+#include "hits.h"  // QueryResults
+#include "kernel_sizes.h"  // channels_16_avx2
+#include "matrices.h"  // ScoreMatrices
+#include "parameters.h"  // Parameters
+#include "query.h"  // Query
+#include "strands.h"  // frame_count
 #include <algorithm>  // std::find_if
 #include <array>
 #include <cassert>
