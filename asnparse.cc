@@ -821,10 +821,10 @@ auto show_deflines(std::FILE * const out, asnparse_info const & p,
   {
     auto & defline = deflinetable[static_cast<std::size_t>(x)];
 
-    unsigned long pos = 0;
+    std::size_t pos = 0;
     // up to its first NUL, as strlen() read it (npos: no NUL)
-    unsigned long const length = std::min(defline.find('\0'), defline.size());
-    unsigned long show = length;
+    std::size_t const length = std::min(defline.find('\0'), defline.size());
+    std::size_t show = length;
     if ((p.maxlen != 0U) && (show > p.maxlen))
     {
       show = p.maxlen;
