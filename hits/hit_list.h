@@ -122,7 +122,7 @@ constexpr auto no_hit_left_out = std::numeric_limits<long>::min();
 struct HitList
 {
   Buffer<hits_entry> entries;
-  int count = 0;
+  long count = 0;  // the hits in the list (at most keep)
   long keep = 0;  // the size of the list: the most descriptions or alignments
   long score_threshold = 0;  // a hit below it is not kept
   long upper_score_threshold = 0;
