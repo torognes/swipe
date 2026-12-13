@@ -27,38 +27,9 @@
 #define SWIPE_H
 
 #include <array>
-#include <cassert>
 #include <chrono>  // std::chrono::steady_clock
-#include <climits>  // LONG_MAX
 #include <cstddef>  // std::size_t
-#include <cstdint>  // std::int32_t, std::int64_t
-#include <cstdio>  // FILE
 #include <ctime>  // time_t
-#include <memory>  // std::unique_ptr
-#include <string>
-#include <vector>
-#include "fatal_allocator.h"  // Buffer, xmalloc
-#include "span.h"  // Span
-#include "view.h"  // View
-#include "symbol_type.h"  // SymbolType
-// the headers split from swipe.h (F17), until each file includes its own
-#include "fatal.h"
-#include "basics.h"
-#include "strands.h"
-#include "symbols.h"
-#include "kernel_sizes.h"
-#include "gap_penalties.h"
-#include "parameters.h"
-#include "translation.h"
-#include "query.h"
-#include "matrices.h"
-#include "align.h"
-#include "stats.h"
-#include "taxid_filter.h"
-#include "asnparse.h"
-#include "hits/xml_print.h"  // xml_putc
-#include "blastdb/database.h"
-#include "hits.h"
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;

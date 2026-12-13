@@ -5,7 +5,7 @@
 # that code must only run when the processor has the instruction set
 # (arch/x86_64/search_dispatch.cc). An inline function defined in one
 # of these objects and in another object (a header function: View,
-# align_cells(), std:: templates, swipe.h helpers) is emitted once in
+# align_cells(), std:: templates, the inline helpers of the project headers) is emitted once in
 # the binary, and the linker may keep the copy compiled with -mavx2 or
 # -mssse3: the other objects would then run these instructions on any
 # processor. This script checks, after a build, that none of these
