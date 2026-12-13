@@ -5,8 +5,8 @@ authors:
   given-names: "Torbjørn"
   orcid: "https://orcid.org/0000-0002-9329-9974"
 title: "SWIPE: Smith-Waterman database searches with inter-sequence SIMD parallelisation"
-version: 2.2.0
-date-released: 2026-11-11
+version: 2.3.0
+date-released: 2026-12-14
 url: "https://github.com/torognes/swipe"
 preferred-citation:
   type: article
