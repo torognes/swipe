@@ -150,6 +150,14 @@ private:
 
 constexpr long MAXVOLUMES = 256;
 
+// a database sequence located in its volume: the volume, and the
+// number of the sequence in that volume (from 0)
+struct VolumeEntry
+{
+  Volume const & volume;
+  long index;
+};
+
 // the volumes of the database, in the order of their sequences
 class VolumeTable
 {
@@ -199,20 +207,19 @@ public:
     return std::next(volumes_.data(), count_);
   }
 
-  // the volume of the database sequence seqno (a linear search), and s,
-  // the number of the sequence in the volume
-  auto find(long const seqno, long & s) const -> Volume const &
+  // the volume of the database sequence seqno (a linear search), and
+  // the number of the sequence in that volume
+  auto find(long const seqno) const -> VolumeEntry
   {
-    s = seqno;
+    auto index = seqno;
     for (auto const & volume : *this)
     {
-      if (s < volume.seqcount())
+      if (index < volume.seqcount())
       {
-        return volume;
+        return {volume, index};
       }
-      s -= volume.seqcount();
+      index -= volume.seqcount();
     }
-    s = 0;
     fatal("Cant find database volume.");
   }
 
