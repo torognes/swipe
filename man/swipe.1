@@ -67,6 +67,17 @@ then 63-bit arithmetic, so that every score is exact.
 Queries are read in FASTA format, from standard input or from the
 file given with
 .BR \-i .
+Lines starting with
+.B ;
+or
+.B #
+are comments, ignored wherever they are.
+The first line of the query file that is neither blank nor a comment
+must be a header line, starting with
+.BR > ;
+otherwise
+.B swipe
+stops with an error (FASTQ files, for instance, are not accepted).
 Several queries can be searched in one run: they are searched one
 after the other.
 Characters that are not valid sequence symbols are ignored.

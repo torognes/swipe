@@ -18,6 +18,17 @@
           "Illegal query strands specified.") is now the one printed
           (for instance with -p 9 -a 0, instead of "Illegal number of
           threads specified"). Same messages and exit status otherwise
+        * Fix: the query file must be in FASTA format: its first line
+          that is not blank (blank lines are empty or white space only)
+          must start with '>', otherwise swipe stops with "Invalid query
+          file: the first line must be a FASTA header (starting with
+          '>')." A FASTQ file (GitHub #18), a sequence without header or
+          any other file was read as a query without description, the
+          characters that are not sequence symbols being ignored (KI-49)
+        * Fix: in a query file, the lines starting with ';' or '#' are
+          comments, ignored wherever they are (GitHub #21): they were
+          read as sequence lines, so their letters were added to the
+          query (#comment added COMMENT to a protein query) (KI-49)
 
 2026-11-11  Frédéric Mahé  <frederic.mahe@cirad.fr>
         * Version 2.2.0
