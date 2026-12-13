@@ -26,7 +26,9 @@
 #ifndef SWIPE_HITS_HIT_LIST_H
 #define SWIPE_HITS_HIT_LIST_H
 
-#include "swipe.h"  // Buffer, Query, View, make_view
+#include "fatal_allocator.h"  // Buffer
+#include "query.h"  // Query
+#include "view.h"  // end, begin, size, first, ...
 #include <algorithm>  // std::find_if
 #include <cassert>
 #include <cctype>  // std::isspace

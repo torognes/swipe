@@ -24,7 +24,6 @@
 */
 
 #include "hits/xml_print.h"
-#include "swipe.h"  // xml_putc
 #include "print_view.h"  // fprint
 #include "view.h"  // View
 #include <algorithm>  // std::min

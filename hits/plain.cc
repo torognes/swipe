@@ -24,12 +24,17 @@
 */
 
 #include "hits/formats.h"
-#include "swipe.h"
+#include "swipe.h"  // swipe_name_and_version
 #include "hits/alignment.h"  // aligned_hit, count_align, show_align
 #include "hits/hit_list.h"  // hit_entry, bit_score_of, expect_value_of
 #include "print_view.h"  // as_c_string, fprint, fprint_integer
 #include "symbol_type.h"  // SymbolType, database_is_translated
 #include "view.h"  // make_view
+#include "asnparse.h"  // HeaderLayout
+#include "blastdb/database.h"  // blastdb::HeaderReader, blastdb::showheader
+#include "matrices.h"  // ScoreMatrix63
+#include "parameters.h"  // Parameters
+#include "strands.h"  // strand_sign
 #include <array>
 #include <cassert>
 #include <climits>  // LONG_MAX

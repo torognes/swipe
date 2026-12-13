@@ -23,7 +23,7 @@
     PO Box 1080 Blindern, NO-0316 Oslo, Norway
 */
 
-#include "swipe.h"
+#include "swipe.h"  // SearchRun
 #include "hits/hit_list.h"  // QueryResults, HitList, hit_entry, query_id
 #include "hits/formats.h"  // the printers of the output formats
 #include "print_view.h"  // fprint, fprint_integer
@@ -31,6 +31,15 @@
 #include "fatal_allocator.h"  // Buffer
 #include "symbol_type.h"  // database_is_translated, query_is_translated, SymbolType
 #include "view.h"  // make_view, View
+#include "align.h"  // align
+#include "blastdb/database.h"  // blastdb::getheader, blastdb::getsequence, blastdb::getsequence_ntlength, blastdb::make_header_reader, ...
+#include "fatal.h"  // fatal
+#include "hits.h"  // QueryResultsPtr, Hit, hits_align, hits_enter, ...
+#include "matrices.h"  // ScoreMatrix63
+#include "parameters.h"  // OutputFormat, Parameters, QueryStrands
+#include "query.h"  // Query
+#include "stats.h"  // stats_getparams, StatisticsLookup, stats_getparams_nt
+#include "strands.h"  // codon_length, frame_count, frame_index, frames_per_strand, ...
 #include <algorithm>  // std::min, std::move_backward, std::sort
 #include <cassert>
 #include <cmath>  // std::isnan
