@@ -33,6 +33,10 @@ makeblastdb -in proteins.fasta -dbtype prot -out proteins
 swipe -d proteins -i queries.fasta -a 8 -e 0.001
 ```
 
+Queries are read in FASTA format: the first line of the query file
+that is not blank must be a header line, starting with `>` (FASTQ
+files are not accepted).
+
 The search type is chosen with `-p`: blastn (`-p 0`, nucleotide
 query and database), blastp (`-p 1`, the default), blastx (`-p 2`,
 translated query), tblastn (`-p 3`, translated database), tblastx
