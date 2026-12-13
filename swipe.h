@@ -54,6 +54,7 @@
 #include "matrices.h"
 #include "align.h"
 #include "stats.h"
+#include "taxid_filter.h"
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;
@@ -180,28 +181,6 @@ struct HeaderLayout
   long maxdeflines = 1;  // more than one: one defline per line
   DeflineText text = DeflineText::full;
   Escaping escaping = Escaping::none;
-};
-
-// the taxids of the database filter (-x, read by blastdb::open()): one bit
-// per taxid
-struct TaxidFilter
-{
-  // true when the taxid passes the filter (always, without -x)
-  auto check(long taxid) const -> bool;
-  // true with -x (inline: called for every database sequence by
-  // blastdb::check_inclusion())
-  auto is_active() const -> bool
-  {
-    return not bitmap_.empty();
-  }
-  // the taxids of the file, separated by white space (fatal error
-  // when the file cannot be opened or holds an illegal taxid)
-  auto read(char const * filename) -> void;
-
-private:
-  auto add(unsigned long taxid) -> void;
-
-  Buffer<unsigned char> bitmap_;  // one bit per taxid (-x); empty: no filter
 };
 
 auto parse_header(std::FILE * out, asnparse_info & p, View<char> header, long memb,
