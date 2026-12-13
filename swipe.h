@@ -47,6 +47,7 @@
 #include "strands.h"
 #include "symbols.h"
 #include "kernel_sizes.h"
+#include "gap_penalties.h"
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;
@@ -529,13 +530,6 @@ struct Hit
 auto hits_gethit(QueryResults const & results, long i) -> Hit;
 
 auto hits_enter_align_hint(QueryResults & results, long i, long q_end, long d_end) -> void;
-
-// the gap penalties of a scoring system: opening and extension
-struct GapPenalties
-{
-  long open;
-  long extend;
-};
 
 // the cells where a local alignment begins and ends (a: in the query,
 // b: in the database sequence) and its score; as a hint to align(), a
