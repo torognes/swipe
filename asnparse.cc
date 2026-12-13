@@ -67,7 +67,7 @@ struct asnparse_info
   
   unsigned long pat_sequence;
   std::string pat_country;
-  unsigned long pat_granted;
+  bool pat_granted = false;  // the last patent id parsed was granted (number), not applied for
   std::string pat_id;
 
   std::string id;
@@ -317,7 +317,7 @@ auto parse_id_pat(asnparse_info & p) -> void
   case tag(IdPatId::number):
     match_obj(p, tag(IdPatId::number));
     /* granted patent number */
-    p.pat_granted = 1;
+    p.pat_granted = true;
     parse_visiblestring(p);
     assign_up_to_nul(p.pat_id, p.parsed_string);  // up to a NUL, as strcpy()
     match_obj(p, ber::end_of_contents);
@@ -325,7 +325,7 @@ auto parse_id_pat(asnparse_info & p) -> void
   case tag(IdPatId::app_number):
     match_obj(p, tag(IdPatId::app_number));
     /* patent application number */
-    p.pat_granted = 0;
+    p.pat_granted = false;
     parse_visiblestring(p);
     assign_up_to_nul(p.pat_id, p.parsed_string);  // up to a NUL, as strcpy()
     match_obj(p, ber::end_of_contents);
@@ -572,7 +572,7 @@ auto show_id_int(asnparse_info & p, char const * db) -> void
 
 auto show_pat(asnparse_info & p) -> void
 {
-  set_id(p, std::string((p.pat_granted != 0U) ? "pat" : "pgp") + "|" +
+  set_id(p, std::string(p.pat_granted ? "pat" : "pgp") + "|" +
          p.pat_country + "|" + p.pat_id + "|" +
          std::to_string(p.pat_sequence));
 }

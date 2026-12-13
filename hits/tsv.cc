@@ -64,7 +64,7 @@ auto hits_show_tsv(std::FILE * const out, Parameters const & parameters,
       fprint(out, "# Database: ");
       fprint(out, as_c_string(parameters.databasename));
       fprint(out, '\n');
-      if (statistics.available != 0)
+      if (statistics.available)
       {
 	fprint(out, "# Fields: Query id, Subject id, % identity, alignment length, mismatches, gap openings, q. start, q. end, s. start, s. end, e-value, bit score\n");
       }
@@ -99,7 +99,7 @@ auto hits_show_tsv(std::FILE * const out, Parameters const & parameters,
 	    hit.d_first,
 	    hit.d_last);
     
-    if (statistics.available != 0)
+    if (statistics.available)
     {
       auto const expect_value = expect_value_of(statistics, score);
       fprintf(out, "\t%.2g", expect_value);

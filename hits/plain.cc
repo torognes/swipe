@@ -146,7 +146,7 @@ auto hits_show_plain(std::FILE * const out, Parameters const & parameters,
     }
     else
     {
-      if (statistics.available != 0)
+      if (statistics.available)
       {
 	fprint(out, "                                                                 Score    E\n");
 	fprint(out, "Sequences producing significant alignments:                      (bits) Value\n\n");
@@ -193,7 +193,7 @@ auto hits_show_plain(std::FILE * const out, Parameters const & parameters,
 	  fprint_frame(out, hit.dstrand, hit.dframe);
 	}
 
-	if (statistics.available != 0)
+	if (statistics.available)
 	{
 	  auto const bits = static_cast<long>(floor(bit_score_of(statistics, score) + 0.5));
 	  auto const expect_value = expect_value_of(statistics, score);
@@ -239,7 +239,7 @@ auto hits_show_plain(std::FILE * const out, Parameters const & parameters,
 	      
 	auto const score = hit_entry(hit_list, i).score;
 
-	if (statistics.available != 0)
+	if (statistics.available)
 	{
 	  auto const bits = bit_score_of(statistics, score);
 	  auto const expect_value = expect_value_of(statistics, score);

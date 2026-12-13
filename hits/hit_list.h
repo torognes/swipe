@@ -50,7 +50,7 @@ namespace hits {
 // hits_init(out)
 struct Statistics
 {
-  long available = 0;
+  bool available = false;
 
   double alpha = 0;
   double beta = 0;
