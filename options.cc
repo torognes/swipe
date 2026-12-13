@@ -313,15 +313,48 @@ auto parse_double(char const * const text, char const * const message) -> double
   return value;
 }
 
+// a value of an option, given by its name or by its number (the
+// number of the enum value); nullptr: by number only
+template <typename Value>
+struct NamedValue
+{
+  char const * name;
+  Value value;
+};
+
+// the value of an option given by its name or its number, checked
+// where it is parsed: fatal (message) when it is neither one of the
+// names nor one of the numbers of the table
+template <typename Value, std::size_t count>
+auto lookup_option(char const * const text,
+                   std::array<NamedValue<Value>, count> const & table,
+                   char const * const message) -> Value
+{
+  auto const by_name = std::find_if(table.begin(), table.end(),
+                                    [text](NamedValue<Value> const & entry) -> bool {
+                                      return (entry.name != nullptr) and
+                                        (std::strcmp(text, entry.name) == 0);
+                                    });
+  if (by_name != table.end())
+  {
+    return by_name->value;
+  }
+  auto const number = parse_long(text, message);
+  auto const by_number = std::find_if(table.begin(), table.end(),
+                                      [number](NamedValue<Value> const & entry) -> bool {
+                                        return static_cast<long>(entry.value) == number;
+                                      });
+  if (by_number != table.end())
+  {
+    return by_number->value;
+  }
+  fatal(message);
+}
+
 // the program of -p: a name, else its number (0 to 5)
 auto parse_program(char const * const text) -> SymbolType
 {
-  struct Program
-  {
-    char const * name;
-    SymbolType symtype;
-  };
-  static std::array<Program, 6> const programs {{
+  static std::array<NamedValue<SymbolType>, 6> const programs {{
       { "blastn", SymbolType::blastn },
       { "blastp", SymbolType::blastp },
       { "blastx", SymbolType::blastx },
@@ -329,39 +362,32 @@ auto parse_program(char const * const text) -> SymbolType
       { "tblastx", SymbolType::tblastx },
       { "sound", SymbolType::sound },
   }};
-  auto const found = std::find_if(programs.begin(), programs.end(),
-                                  [text](Program const & program) -> bool {
-                                    return std::strcmp(text, program.name) == 0;
-                                  });
-  if (found != programs.end())
-  {
-    return found->symtype;
-  }
-  return static_cast<SymbolType>(parse_long(text, "Illegal symbol type."));
+  return lookup_option(text, programs, "Illegal symbol type.");
 }
 
 // the query strands of -S: a name, else its number (1 to 3)
 auto parse_strands(char const * const text) -> QueryStrands
 {
-  struct Strands
-  {
-    char const * name;
-    QueryStrands strands;
-  };
-  static std::array<Strands, 3> const names {{
+  static std::array<NamedValue<QueryStrands>, 3> const names {{
       { "plus", QueryStrands::plus },
       { "minus", QueryStrands::minus },
       { "both", QueryStrands::both },
   }};
-  auto const found = std::find_if(names.begin(), names.end(),
-                                  [text](Strands const & name) -> bool {
-                                    return std::strcmp(text, name.name) == 0;
-                                  });
-  if (found != names.end())
-  {
-    return found->strands;
-  }
-  return static_cast<QueryStrands>(parse_long(text, "Illegal query strands specified."));
+  return lookup_option(text, names, "Illegal query strands specified.");
+}
+
+// the output format of -m: its number (0, 5, 7, 8, 9 or 99)
+auto parse_view(char const * const text) -> OutputFormat
+{
+  static std::array<NamedValue<OutputFormat>, 6> const output_formats {{
+      { nullptr, OutputFormat::plain },
+      { nullptr, OutputFormat::blast_xml },
+      { nullptr, OutputFormat::xml },
+      { nullptr, OutputFormat::tabular },
+      { nullptr, OutputFormat::tabular_with_comments },
+      { nullptr, OutputFormat::paralign_xml },
+  }};
+  return lookup_option(text, output_formats, "Illegal view type.");
 }
 
 
@@ -563,7 +589,7 @@ auto parse_options(int argc, char * const * argv) -> ParsedOptions
 	  
 	case 'm':
 	  /* view */
-	  parameters.view = static_cast<OutputFormat>(parse_long(optarg, "Illegal view type."));
+	  parameters.view = parse_view(optarg);
 	  break;
 	  
 	case 'M':
@@ -718,30 +744,9 @@ auto check_parameters(Parameters & parameters, long const dump_mode) -> void
     fatal("No database specified.");
   }
 
-  static std::array<OutputFormat, 6> const output_formats {{
-      OutputFormat::plain, OutputFormat::blast_xml, OutputFormat::xml,
-      OutputFormat::tabular, OutputFormat::tabular_with_comments,
-      OutputFormat::paralign_xml,
-  }};
-  if (std::find(output_formats.begin(), output_formats.end(), parameters.view) ==
-      output_formats.end())
-  {
-    fatal("Illegal view type.");
-  }
-
-  if ((parameters.symtype < SymbolType::blastn) || (parameters.symtype > SymbolType::sound))
-  {
-    fatal("Illegal symbol type.");
-  }
-
   if ((parameters.gapopen < 0) || (parameters.gapextend < 0) || ((parameters.gapopen + parameters.gapextend) < 1))
   {
     fatal("Illegal gap penalties.");
-  }
-
-  if ((parameters.querystrands < QueryStrands::plus) || (parameters.querystrands > QueryStrands::both))
-  {
-    fatal("Illegal query strands specified.");
   }
 
   if ((parameters.querystrands == QueryStrands::minus) && ((parameters.symtype == SymbolType::blastp) || (parameters.symtype == SymbolType::tblastn)))

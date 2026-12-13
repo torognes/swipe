@@ -12,6 +12,12 @@
           named in another alias file are relative to its own directory,
           as with BLAST+ (they were relative to the first alias file)
           (KI-48)
+        * The values of -m, -p and -S are checked as soon as they are
+          read: when an illegal value comes with another error, its
+          message ("Illegal view type.", "Illegal symbol type.",
+          "Illegal query strands specified.") is now the one printed
+          (for instance with -p 9 -a 0, instead of "Illegal number of
+          threads specified"). Same messages and exit status otherwise
 
 2026-11-11  Frédéric Mahé  <frederic.mahe@cirad.fr>
         * Version 2.2.0
