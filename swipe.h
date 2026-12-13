@@ -44,6 +44,7 @@
 // the headers split from swipe.h (F17), until each file includes its own
 #include "fatal.h"
 #include "basics.h"
+#include "strands.h"
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;
@@ -67,17 +68,6 @@ enum struct QueryStrands : long
   minus = 2,
   both = 3,
 };
-
-// the strands of a nucleotide sequence, as numbered in the strand
-// fields of hits and sequence entries
-constexpr long plus_strand = 0;
-constexpr long minus_strand = 1;
-
-// the mark of a strand in the outputs: '+' (plus) or '-' (minus)
-inline auto strand_sign(long const strand) noexcept -> char
-{
-  return (strand != plus_strand) ? '-' : '+';
-}
 
 // true when the query strand of index strand (0: plus, 1: minus) is
 // searched
@@ -241,32 +231,6 @@ struct sequence
   }
 };
 
-// a nucleotide sequence has two strands, each translated in three
-// reading frames
-constexpr std::size_t strand_count = 2;
-constexpr std::size_t frames_per_strand = 3;
-constexpr std::size_t frame_count = strand_count * frames_per_strand;
-
-// the last reading frame of a strand (frames are numbered from 0)
-constexpr long last_reading_frame = static_cast<long>(frames_per_strand) - 1;
-
-// the nucleotides of a codon (one amino acid of a translated sequence)
-constexpr long codon_length = 3;
-
-// the index of a query strand (0: plus, 1: minus), and of a frame of a
-// translated query or of its search tables: (3 x strand) + frame
-inline auto strand_index(long const strand) -> std::size_t
-{
-  assert((strand >= 0) and (static_cast<std::size_t>(strand) < strand_count));
-  return static_cast<std::size_t>(strand);
-}
-
-inline auto frame_index(long const strand, long const frame) -> std::size_t
-{
-  assert((frame >= 0) and (static_cast<std::size_t>(frame) < frames_per_strand));
-  return (frames_per_strand * strand_index(strand)) + static_cast<std::size_t>(frame);
-}
-
 // a query: its sequence (nucleotides: 2 strands; amino acids, or
 // the 6 frames of a translated query), read by query_read()
 struct Query
@@ -372,54 +336,6 @@ auto query_show(std::FILE * out, Query const & query) -> void;
 // complement (at least sequence.size() + 1 bytes)
 auto reverse_complement(View<char> sequence, Span<char> complement) -> void;
 auto revcompl(View<char> sequence) -> Buffer<char>;
-// a strand (0: plus, 1: minus) and a reading frame (0 to 2, or
-// untranslated_frame) of a nucleotide sequence
-struct StrandFrame
-{
-  long strand;
-  long frame;
-};
-
-// a database sequence and the strand and frame to search, packed in
-// one entry of the sequence lists of the search and alignment threads
-// and of the kernels: seqno << 3 | strand << 2 | frame
-struct SequenceEntry
-{
-  long seqno;
-  StrandFrame where;
-};
-
-constexpr long entry_frame_bits = 2;  // frames 0 to 2
-constexpr long entry_strand_bits = 1;  // strands 0 and 1
-constexpr long entry_strand_shift = entry_frame_bits;
-constexpr long entry_seqno_shift = entry_frame_bits + entry_strand_bits;
-constexpr long entry_frame_mask = (1L << entry_frame_bits) - 1;
-constexpr long entry_strand_mask = (1L << entry_strand_bits) - 1;
-static_assert(entry_frame_mask >= static_cast<long>(frames_per_strand) - 1, "the frames fit");
-static_assert(entry_strand_mask >= static_cast<long>(strand_count) - 1, "the strands fit");
-
-constexpr auto pack_entry(SequenceEntry const & entry) -> long
-{
-  return (entry.seqno << entry_seqno_shift)
-    | (entry.where.strand << entry_strand_shift)
-    | entry.where.frame;
-}
-
-constexpr auto entry_seqno(long const entry) -> long
-{
-  return entry >> entry_seqno_shift;
-}
-
-constexpr auto entry_where(long const entry) -> StrandFrame
-{
-  return StrandFrame{(entry >> entry_strand_shift) & entry_strand_mask,
-                     entry & entry_frame_mask};
-}
-
-constexpr auto unpack_entry(long const entry) -> SequenceEntry
-{
-  return SequenceEntry{entry_seqno(entry), entry_where(entry)};
-}
 
 // the translation of one strand and frame of a nucleotide sequence
 // with a genetic code table (of the query or of the database),
