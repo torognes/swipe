@@ -108,7 +108,12 @@ jobs:
           # minutes (5 scripts of 12); -O1 runs it 2.7 times faster (8 min
           # 13 s -> 3 min 03 s on x86-64). -O0 stays covered by the
           # linux-x86_64 debug job
-          - { name: gcc-debug,     cxx: g++,     recipe: DEBUG=1 CXXFLAGS=-O1 }
+          # AddressSanitizer left out (UndefinedBehaviorSanitizer stays):
+          # with it, the tests of long sequences took 9 to 13 minutes
+          # each on the arm64 runner (45 s on x86-64), and the
+          # test-suite did not end in 90 minutes. AddressSanitizer stays
+          # in the linux-x86_64 debug job
+          - { name: gcc-debug,     cxx: g++,     recipe: DEBUG=1 CXXFLAGS=-O1 DEBUG_SANITIZER=-fsanitize=undefined }
           - { name: clang-release, cxx: clang++, recipe: RELEASE=1 WERROR=1 }
           - { name: gcc-generic,   cxx: g++,     recipe: RELEASE=1 WERROR=1 ARCH=generic }
 
