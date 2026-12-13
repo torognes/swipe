@@ -199,5 +199,9 @@ auto blastdb::get_path(char const * basename) -> std::string
 
 auto blastdb::addpath(std::string const & path, std::string const & base) -> std::string
 {
+  if ((not base.empty()) and (base.front() == '/'))
+  {
+    return base;
+  }
   return path + base;
 }

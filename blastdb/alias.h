@@ -55,7 +55,8 @@ auto db_read_alias(SymbolType symbol_type, char const * basename) -> std::unique
 // (empty without a '/')
 auto get_path(char const * basename) -> std::string;
 
-// a file name of an alias file, in the directory of the database
+// a file name listed by an alias file (DBLIST, OIDLIST): relative to
+// path, the directory of that alias file, unless it is absolute (KI-48)
 auto addpath(std::string const & path, std::string const & base) -> std::string;
 
 }  // namespace blastdb
