@@ -1,8 +1,18 @@
-2026-12-11  Frédéric Mahé  <frederic.mahe@cirad.fr>
-        * Version 2.3.0 (in development)
+2026-12-14  Frédéric Mahé  <frederic.mahe@cirad.fr>
+        * Version 2.3.0
         * BLAST XML output (-m 5, GitHub #2): the NCBI_BlastOutput.dtd
           format of BLAST+ -outfmt 5, read by Biopython and other BLAST
           XML parsers; the aligned hits (-b) of each query, one Hsp per Hit
+        * aarch64 (Linux) and arm64 (macOS): native NEON kernels instead
+          of the portable vector code of 2.2.0 (GitHub #36). The results
+          are identical
+        * The database files are read with standard C++ streams instead
+          of being memory-mapped (mmap). Outputs, error messages and exit
+          statuses are unchanged
+        * SWIPE needs a 64-bit long (LP64: Linux, macOS, BSD, Cygwin): a
+          build with a 32-bit long now stops at compile time, instead of
+          giving wrong results. Database file offsets are 64-bit on every
+          platform
         * Fix: in the ParAlign XML output (-m 99), <totalCount> (the number
           of hits found) added up the hits of all the previous queries: it
           is now the number of hits of the query (KI-47)
