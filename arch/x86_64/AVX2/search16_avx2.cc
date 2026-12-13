@@ -28,11 +28,15 @@
 // (cpu_features.avx2): search16_avx2() and search16s_avx2(), the same
 // algorithms as search16() and search16s(), twice as many channels.
 
-#include "swipe.h"
 #include "search_kernels.h"  // the prototype of the kernel
 #include "arch/x86_64/intrinsics_to_functions.h"  // v256_t, v256_load, v256_store, v_merge_*, ...
 #include "align_cells.h"  // Ops_16_avx2, align_cells(), align_cells_single()
 #include "view.h"  // View
+#include "basics.h"  // WORD, BYTE
+#include "blastdb/database.h"  // blastdb::SequenceReader, blastdb::getsequence, blastdb::mapsequences, blastdb::SequenceReaderPtr
+#include "kernel_sizes.h"  // channels_16_avx2
+#include "matrices.h"  // score_matrix_width
+#include "strands.h"  // entry_seqno, entry_where
 #include <algorithm>  // std::fill_n
 #include <array>
 #include <cstddef>  // std::ptrdiff_t, std::size_t

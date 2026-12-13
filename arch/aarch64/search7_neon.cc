@@ -31,10 +31,12 @@
 // 16: SSSE3 needs two lookups and a merge per vector). The search loop
 // is shared with the SSE2 version (search7_shared.h).
 
-#include "swipe.h"
 #include "search_kernels.h"  // the prototype of the kernel
 #include "arch/intrinsics_to_functions.h"  // v128_t, v_load, v_store, as_v128
 #include "search7_shared.h"  // search7_blocks(), depth_7
+#include "basics.h"  // BYTE
+#include "blastdb/database.h"  // blastdb::SequenceReader
+#include "matrices.h"  // score_matrix_width
 #include <arm_neon.h>
 #include <cstddef>  // std::ptrdiff_t, std::size_t
 #include <iterator>  // std::next

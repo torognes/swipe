@@ -26,7 +26,10 @@
 #include "arch/search_dispatch.h"
 #include "arch/x86_64/cpu_features.h"  // cpu_features
 #include "search_kernels.h"  // search7, search7_ssse3, search7_avx2, ...
-#include "swipe.h"  // BYTE, WORD, ScoreMatrices, vector_bytes, vector_bytes_avx2
+#include "basics.h"  // WORD, BYTE
+#include "blastdb/database.h"  // blastdb::SequenceReader, blastdb::SequenceReaderPtr
+#include "kernel_sizes.h"  // vector_bytes_avx2, vector_bytes
+#include "matrices.h"  // ScoreMatrices
 #include <cassert>
 #include <cstddef>  // std::size_t
 

@@ -25,7 +25,10 @@
 
 #include "arch/search_dispatch.h"
 #include "search_kernels.h"  // search7_neon, search16, search16s
-#include "swipe.h"  // BYTE, WORD, ScoreMatrices, vector_bytes
+#include "basics.h"  // WORD, BYTE
+#include "blastdb/database.h"  // blastdb::SequenceReader, blastdb::SequenceReaderPtr
+#include "kernel_sizes.h"  // vector_bytes
+#include "matrices.h"  // ScoreMatrices
 #include <cassert>
 #include <cstddef>  // std::size_t
 

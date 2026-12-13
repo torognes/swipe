@@ -26,7 +26,7 @@
 #include "arch/cpu_features.h"
 #include "arch/x86_64/cpu_features.h"  // CpuFeatures, cpu_features
 #include "print_view.h"  // fprint
-#include "swipe.h"  // fatal
+#include "fatal.h"  // fatal
 #include <cpuid.h>  // __get_cpuid, bit_SSE2, bit_SSSE3
 #include <cstdio>  // std::FILE
 

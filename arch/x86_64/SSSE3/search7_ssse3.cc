@@ -29,10 +29,12 @@
 // The search loop is shared with the SSE2 version (search7_shared.h).
 // [moved from search7.cc, formerly compiled with -DSWIPE_SSSE3]
 
-#include "swipe.h"
 #include "search_kernels.h"  // the prototype of the kernel
 #include "arch/intrinsics_to_functions.h"  // v128_t, v_load, v_store, v_shuffle_8, ...
 #include "search7_shared.h"  // search7_blocks(), depth_7, byte_0x80
+#include "basics.h"  // BYTE
+#include "blastdb/database.h"  // blastdb::SequenceReader
+#include "matrices.h"  // score_matrix_width
 #include <cstddef>  // std::ptrdiff_t, std::size_t
 #include <iterator>  // std::next
 

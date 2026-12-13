@@ -34,11 +34,14 @@
 #ifndef SWIPE_SEARCH7_SHARED_H
 #define SWIPE_SEARCH7_SHARED_H
 
-#include "swipe.h"  // BYTE, channels_7, vector_bytes, blastdb::getsequence, entry_seqno, ...
 #include "arch/intrinsics_to_functions.h"  // v128_t, v_load, v_store, v_dup_i8
 #include "align_cells.h"  // Ops_7, align_cells(), GapVectors, No_mask, Mask
 #include "search_kernels.h"  // KernelQuery, KernelBuffers, KernelBatch
 #include "view.h"  // View
+#include "basics.h"  // BYTE
+#include "blastdb/database.h"  // blastdb::SequenceReader, blastdb::getsequence
+#include "kernel_sizes.h"  // channels_7, hearray_row_bytes, vector_bytes
+#include "strands.h"  // entry_seqno, entry_where
 #include <array>
 #include <cstddef>  // std::size_t
 #include <cstring>  // std::memset

@@ -23,9 +23,11 @@
     PO Box 1080 Blindern, NO-0316 Oslo, Norway
 */
 
-#include "swipe.h"  // fullsw, GapPenalties, ScoreMatrix63, score_matrix_cell
+#include "align.h"  // fullsw
 #include "span.h"  // Span
 #include "view.h"  // View
+#include "gap_penalties.h"  // GapPenalties
+#include "matrices.h"  // score_matrix_cell, ScoreMatrix63
 #include <algorithm>  // std::fill_n, std::max
 #include <initializer_list>  // std::max({...})
 #include <cassert>

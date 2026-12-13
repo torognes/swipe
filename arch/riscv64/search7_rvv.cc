@@ -29,7 +29,6 @@
 // arch/riscv64/align_rvv.cc. The search loop is shared with the other
 // 128-bit kernels (search7_shared.h).
 
-#include "swipe.h"
 #include "search_kernels.h"  // the prototype of the kernel
 
 #ifdef __riscv_vector
@@ -37,6 +36,11 @@
 #include "search7_shared.h"  // search7_blocks(), channels_7_sse, depth_7, zero_score_7
 #include "arch/riscv64/align_cells_rvv.h"  // align_rvv256_7(), v256_bytes_t
 #include "view.h"  // View
+#include "basics.h"  // BYTE
+#include "blastdb/database.h"  // blastdb::SequenceReader, blastdb::getsequence
+#include "kernel_sizes.h"  // channels_7_avx2, hearray_row_bytes_avx2
+#include "matrices.h"  // score_matrix_width
+#include "strands.h"  // entry_seqno, entry_where
 #include <riscv_vector.h>
 #include <array>
 #include <cassert>
