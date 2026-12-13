@@ -45,6 +45,7 @@
 #include "fatal.h"
 #include "basics.h"
 #include "strands.h"
+#include "symbols.h"
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;
@@ -192,23 +193,6 @@ inline auto score_matrix_cell(std::size_t const row, std::size_t const column) -
 constexpr std::size_t gencode_count = 23;
 extern std::array<char const *, gencode_count> const gencode_names;
 
-// the symbol code (0 to 31) of each byte of a sequence, or -1 when it
-// is not a symbol: signed char, as plain char is unsigned on aarch64,
-// ppc64le and riscv64, where -1 would read 255
-extern std::array<signed char, byte_values> const map_ncbi_nt16;
-extern std::array<signed char, byte_values> const map_ncbi_aa;
-extern std::array<signed char, byte_values> const map_sound;
-
-extern char const * const sym_ncbi_nt16;
-extern char const * const sym_ncbi_nt16u;
-extern char const * const sym_ncbi_aa;
-extern char const * const sym_sound;
-
-// the 4-bit nucleotide codes: a bit per base (A, C, G, T), 16 values
-// (0: none, 15: any base)
-constexpr std::size_t nucleotide_codes = 16;
-
-extern std::array<char, nucleotide_codes> const ntcompl;
 constexpr std::size_t translation_table_size = nucleotide_codes * nucleotide_codes * nucleotide_codes;
 
 // the codon translation table of a genetic code (16 x 16 x 16 codes of
