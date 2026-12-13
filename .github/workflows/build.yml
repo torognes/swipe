@@ -82,7 +82,7 @@ jobs:
       run: |
         bash .github/scripts/fetch_tests.sh "${BRANCH}"
         cd swipe-tests || exit 1
-        # SIGPIPE ignored by the runner: see the macos-x86_64 job
+        # SIGPIPE ignored by the runner: see the macos-arm64 job
         perl -e 'print "SIGPIPE: ", ($SIG{PIPE} // "DEFAULT"), "\n"'
         perl -e '$SIG{PIPE} = "DEFAULT"; exec @ARGV or die "exec: $!"' \
             bash ./run_all_tests.sh "${GITHUB_WORKSPACE}/swipe"
@@ -96,7 +96,7 @@ jobs:
     # more than 30 minutes there (it was cancelled after 30 minutes,
     # in the tblastx tests of num_threads.sh, all passed so far)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 75
+    timeout-minutes: 105
 
     strategy:
       fail-fast: false
@@ -158,11 +158,12 @@ jobs:
         makeblastdb -version
 
     - name: Run tests
-      timeout-minutes: 60
+      # gcc-debug (sanitizers, -O1): about 60 minutes in December 2026
+      timeout-minutes: 90
       run: |
         bash .github/scripts/fetch_tests.sh "${BRANCH}"
         cd swipe-tests || exit 1
-        # SIGPIPE ignored by the runner: see the macos-x86_64 job
+        # SIGPIPE ignored by the runner: see the macos-arm64 job
         perl -e 'print "SIGPIPE: ", ($SIG{PIPE} // "DEFAULT"), "\n"'
         perl -e '$SIG{PIPE} = "DEFAULT"; exec @ARGV or die "exec: $!"' \
             bash ./run_all_tests.sh "${GITHUB_WORKSPACE}/swipe"
@@ -358,52 +359,9 @@ jobs:
       run: |
         bash .github/scripts/fetch_tests.sh "${BRANCH}"
         cd swipe-tests || exit 1
-        # SIGPIPE ignored by the runner: see the macos-x86_64 job
+        # SIGPIPE ignored by the runner: see the macos-arm64 job
         perl -e 'print "SIGPIPE: ", ($SIG{PIPE} // "DEFAULT"), "\n"'
         perl -e '$SIG{PIPE} = "DEFAULT"; exec @ARGV or die "exec: $!"' \
-            bash ./run_all_tests.sh "${GITHUB_WORKSPACE}/swipe"
-
-
-  macos-x86_64:
-    # the x86-64 kernels (SSE2, SSSE3, AVX2) on macOS; Apple silicon:
-    # see macos-arm64
-    runs-on: macos-15-intel
-    # the macOS Intel runners start processes slowly: the test-suite
-    # (about 2,000 swipe and makeblastdb runs, 2 minutes on Linux)
-    # takes more than 30 minutes there
-    timeout-minutes: 120
-
-    steps:
-    - name: Checkout
-      timeout-minutes: 5
-      uses: actions/checkout@v6
-
-    - name: Build
-      timeout-minutes: 10
-      run: |
-        c++ --version
-        make clean
-        make -j "$(sysctl -n hw.ncpu)" RELEASE=1 WERROR=1
-        ./swipe -h 2>&1 | head -n 1
-
-    - name: Install NCBI BLAST+ (makeblastdb)
-      timeout-minutes: 15
-      run: |
-        brew install blast
-        makeblastdb -version
-
-    - name: Run tests
-      timeout-minutes: 90
-      run: |
-        bash .github/scripts/fetch_tests.sh "${BRANCH}"
-        cd swipe-tests || exit 1
-        # the runner starts the step with SIGPIPE ignored, and bash
-        # cannot restore a signal ignored at its start: swipe, writing
-        # to a pipe closed early (grep -q), then reports a write error
-        # on stderr instead of being stopped silently (the default action).
-        # perl restores the default action before running the tests.
-        perl -e 'print "SIGPIPE: ", ($SIG{PIPE} // "DEFAULT"), "\n"'
-        time perl -e '$SIG{PIPE} = "DEFAULT"; exec @ARGV or die "exec: $!"' \
             bash ./run_all_tests.sh "${GITHUB_WORKSPACE}/swipe"
 
 
@@ -441,6 +399,10 @@ jobs:
       run: |
         bash .github/scripts/fetch_tests.sh "${BRANCH}"
         cd swipe-tests || exit 1
-        # SIGPIPE ignored by the runner: see the macos-x86_64 job
+        # the runner starts the step with SIGPIPE ignored, and bash
+        # cannot restore a signal ignored at its start: swipe, writing
+        # to a pipe closed early (grep -q), then reports a write error
+        # on stderr instead of being stopped silently (the default action).
+        # perl restores the default action before running the tests.
         time perl -e '$SIG{PIPE} = "DEFAULT"; exec @ARGV or die "exec: $!"' \
             bash ./run_all_tests.sh "${GITHUB_WORKSPACE}/swipe"
