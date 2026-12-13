@@ -41,6 +41,8 @@
 #include "span.h"  // Span
 #include "view.h"  // View
 #include "symbol_type.h"  // SymbolType
+// the headers split from swipe.h (F17), until each file includes its own
+#include "fatal.h"
 
 // the size of the line buffers: a line of a score matrix, and the
 // first allocation (then the growth step) of a query sequence
@@ -195,8 +197,6 @@ auto args_init(int argc, char * const * argv) -> Parameters;
 auto args_show(std::FILE * out, Parameters const & parameters,
                DatabaseSummary const & summary, Query const & query) -> void;
 
-
-
 // the score matrices are 32 x 32, row-major (symbol codes 0 to 31)
 constexpr std::size_t score_matrix_width = 32;
 
@@ -240,7 +240,6 @@ constexpr std::size_t translation_table_size = nucleotide_codes * nucleotide_cod
 // query reader (query_init()), the one of the database (-D) by the
 // database (blastdb::open())
 auto translation_table(long tableno) -> std::array<char, translation_table_size>;
-
 
 struct sequence
 {
@@ -331,11 +330,6 @@ struct SearchRun
   struct time_info ti;
 };
 
-// print the message to stderr and exit with status 1; [[noreturn]]
-// belongs on the declarations: callers know that fatal() never returns
-[[noreturn]] auto fatal(char const * message) noexcept -> void;
-[[noreturn]] auto fatal(std::string const & message) noexcept -> void;
-
 namespace blastdb {
 
 // what a thread needs to read the sequences of the database
@@ -371,7 +365,6 @@ struct Reader
 };
 
 }  // namespace blastdb
-
 
 // the query file and the settings of its queries (query.cc), owned
 // by a QueryReaderPtr from query_init(); the deleter closes the file
@@ -678,7 +671,6 @@ auto hits_gethit(QueryResults const & results, long i) -> Hit;
 
 auto hits_enter_align_hint(QueryResults & results, long i, long q_end, long d_end) -> void;
 
-
 // the gap penalties of a scoring system: opening and extension
 struct GapPenalties
 {
@@ -750,7 +742,6 @@ struct DefaultGaps
 auto stats_getparams_nt(BlastnScores scores, GapPenalties gaps) -> StatisticsLookup;
 auto stats_getparams(char const * matrix, GapPenalties gaps) -> StatisticsLookup;
 auto stats_getprefs(char const * matrix) -> DefaultGaps;
-
 
 // the NCBI integer types of blastkar_partial.ccc: 4 and 8 bytes
 using Int4 = std::int32_t;
