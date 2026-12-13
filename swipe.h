@@ -604,9 +604,10 @@ using ScoreMatrix63 = std::array<long, score_matrix_size>;
 
 struct ScoreMatrices
 {
-  alignas(vector_bytes) std::array<char, score_matrix_size> score_7 {{}};
-  alignas(vector_bytes) std::array<char, score_matrix_size> score_7t {{}};  // transposed
-  alignas(vector_bytes) std::array<short, score_matrix_size> score_16 {{}};
+  // the 7-bit and 16-bit scores (two's complement), as the kernels read them
+  alignas(vector_bytes) std::array<BYTE, score_matrix_size> score_7 {{}};
+  alignas(vector_bytes) std::array<BYTE, score_matrix_size> score_7t {{}};  // transposed
+  alignas(vector_bytes) std::array<WORD, score_matrix_size> score_16 {{}};
   alignas(vector_bytes) ScoreMatrix63 score_63 {{}};
   long limit_7 = 0;  // SCORELIMIT_7
   long limit_16 = 0;  // SCORELIMIT_16

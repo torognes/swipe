@@ -626,9 +626,9 @@ auto score_matrix_read(Parameters const & parameters) -> ScoreMatrices
       // C++17 refactoring: std::clamp
       long const sc_7 = std::max<long>(std::numeric_limits<signed char>::min(),
                                        std::min<long>(sc, std::numeric_limits<signed char>::max()));
-      matrices.score_7.data() [score_matrix_cell(a, b)] = static_cast<char>(sc_7);
-      matrices.score_7t[score_matrix_cell(b, a)] = static_cast<char>(sc_7);
-      matrices.score_16[score_matrix_cell(a, b)] = static_cast<short>(sc);
+      matrices.score_7[score_matrix_cell(a, b)] = static_cast<BYTE>(sc_7);
+      matrices.score_7t[score_matrix_cell(b, a)] = static_cast<BYTE>(sc_7);
+      matrices.score_16[score_matrix_cell(a, b)] = static_cast<WORD>(sc);
     }
   }
 

@@ -34,16 +34,6 @@
 // operations (GitHub #36); search7_neon() builds its profile by table
 // lookups in the transposed score matrix, as SSSE3 does on x86-64
 
-namespace {
-
-// the 16-bit score matrix, as the 16-bit kernels read it
-auto matrix_16(ScoreMatrices const & matrices) noexcept -> WORD const *
-{
-  return reinterpret_cast<WORD const *>(matrices.score_16.data());
-}
-
-}  // anonymous namespace
-
 
 // whatever the query and the threads
 auto kernel_vector_bytes(long /* longest_query */, long /* threads */) noexcept -> std::size_t
@@ -61,7 +51,7 @@ auto search7_dispatch(KernelQuery<BYTE> const & query,
 {
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
-  search7_neon(query, reinterpret_cast<BYTE const *>(matrices.score_7t.data()),
+  search7_neon(query, matrices.score_7t.data(),
                buffers, dbt, batch);
 }
 
@@ -75,7 +65,7 @@ auto search16_dispatch(KernelQuery<WORD> const & query,
 {
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
-  search16(query, matrix_16(matrices), buffers, dbt, batch);
+  search16(query, matrices.score_16.data(), buffers, dbt, batch);
 }
 
 
@@ -88,5 +78,5 @@ auto search16s_dispatch(KernelQuery<WORD> const & query,
 {
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
-  search16s(query, matrix_16(matrices), buffers, dbta, batch);
+  search16s(query, matrices.score_16.data(), buffers, dbta, batch);
 }

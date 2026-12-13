@@ -46,12 +46,6 @@
 
 namespace {
 
-// the 16-bit score matrix, as the 16-bit kernels read it
-auto matrix_16(ScoreMatrices const & matrices) noexcept -> WORD const *
-{
-  return reinterpret_cast<WORD const *>(matrices.score_16.data());
-}
-
 // the 32-byte kernels: VLEN >= 256 (VLEN / 8, the bytes of a
 // register: vsetvlmax at SEW = 8 and LMUL = 1, as vlenb)
 auto wide_vectors() noexcept -> bool
@@ -104,7 +98,7 @@ auto search7_dispatch(KernelQuery<BYTE> const & query,
                       std::size_t const kernel_bytes) -> void
 {
 #ifdef __riscv_vector
-  auto const * const transposed = reinterpret_cast<BYTE const *>(matrices.score_7t.data());
+  auto const * const transposed = matrices.score_7t.data();
   if (kernel_bytes == vector_bytes_avx2)
   {
     assert(wide_vectors());
@@ -117,7 +111,7 @@ auto search7_dispatch(KernelQuery<BYTE> const & query,
 #else
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
-  search7(query, reinterpret_cast<BYTE const *>(matrices.score_7.data()), buffers, dbt, batch);
+  search7(query, matrices.score_7.data(), buffers, dbt, batch);
 #endif
 }
 
@@ -133,13 +127,13 @@ auto search16_dispatch(KernelQuery<WORD> const & query,
   if (kernel_bytes == vector_bytes_avx2)
   {
     assert(wide_vectors());
-    search16_rvv256(query, matrix_16(matrices), buffers, dbt, batch);
+    search16_rvv256(query, matrices.score_16.data(), buffers, dbt, batch);
     return;
   }
 #endif
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
-  search16(query, matrix_16(matrices), buffers, dbt, batch);
+  search16(query, matrices.score_16.data(), buffers, dbt, batch);
 }
 
 
@@ -154,11 +148,11 @@ auto search16s_dispatch(KernelQuery<WORD> const & query,
   if (kernel_bytes == vector_bytes_avx2)
   {
     assert(wide_vectors());
-    search16s_rvv256(query, matrix_16(matrices), buffers, dbta, batch);
+    search16s_rvv256(query, matrices.score_16.data(), buffers, dbta, batch);
     return;
   }
 #endif
   assert(kernel_bytes == vector_bytes);
   static_cast<void>(kernel_bytes);  // without assert() (NDEBUG)
-  search16s(query, matrix_16(matrices), buffers, dbta, batch);
+  search16s(query, matrices.score_16.data(), buffers, dbta, batch);
 }
