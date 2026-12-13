@@ -25,11 +25,12 @@
 
 #include "blastdb/alias.h"
 #include "swipe.h"  // SymbolType, decimal_base, fatal
+#include "input_file.h"  // InputFile
 #include <array>
 #include <cerrno>  // errno, ERANGE
 #include <cstddef>  // std::ptrdiff_t, std::size_t
 #include <cstdint>  // std::int64_t
-#include <cstdio>  // fclose, fgets, fopen
+#include <cstdio>  // fgets
 #include <cstdlib>  // std::strtoll
 #include <cstring>  // std::strncmp, std::strspn, strcspn
 #include <iterator>  // std::next
@@ -106,7 +107,8 @@ auto blastdb::db_read_alias(SymbolType symbol_type, char const * basename) -> st
 
   auto const filename = std::string(basename) + ((not database_is_nucleotide(symbol_type)) ? ".pal" : ".nal");
   
-  auto * db_file_xal = fopen(filename.c_str(), "r");
+  InputFile const alias_file(filename.c_str());
+  auto * const db_file_xal = alias_file.get();
 
   if (db_file_xal == nullptr)
   {
@@ -176,9 +178,6 @@ auto blastdb::db_read_alias(SymbolType symbol_type, char const * basename) -> st
   {
     al_info->title = basename;
   }
-
-  static_cast<void>(fclose(db_file_xal));  // an input file
-
 
   return al_info;
 }

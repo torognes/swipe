@@ -24,11 +24,12 @@
 */
 
 #include "swipe.h"  // TaxidFilter, decimal_base, fatal
+#include "input_file.h"  // InputFile
 #include <algorithm>  // std::all_of
 #include <cctype>  // std::isdigit, std::isspace
 #include <climits>  // CHAR_BIT
 #include <cstddef>  // std::size_t
-#include <cstdio>  // EOF, fclose, fopen, getc
+#include <cstdio>  // EOF, getc
 #include <cstdlib>  // std::strtoul
 #include <string>
 
@@ -100,7 +101,8 @@ auto TaxidFilter::add(unsigned long const taxid) -> void
 
 auto TaxidFilter::read(char const * filename) -> void
 {
-  auto * const taxid_file = fopen(filename, "r");
+  InputFile const input(filename);
+  auto * const taxid_file = input.get();
   if (taxid_file == nullptr)
   {
     fatal(std::string("Unable to open taxid file ") + filename + ".");
@@ -141,5 +143,4 @@ auto TaxidFilter::read(char const * filename) -> void
 
   //  fprintf(out, "Read %ld taxid's.\n", lines);
   static_cast<void>(lines);  // only read by the trace above
-  static_cast<void>(fclose(taxid_file));  // an input file
 }

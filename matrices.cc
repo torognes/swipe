@@ -25,6 +25,7 @@
 
 #include "swipe.h"
 #include "ignore_case.h"  // equal_ignoring_case
+#include "input_file.h"  // InputFile
 #include <algorithm>  // std::find_if, std::min, std::max, std::minmax_element
 #include <array>
 #include <cassert>
@@ -450,7 +451,8 @@ auto score_matrix_read_file(Parameters const & parameters, char const * matrix,
   std::array<char, line_buffer_size> line {{}};
   MatrixColumns columns;
 
-  auto * fp = fopen(matrix, "r");
+  InputFile const matrix_file(matrix);
+  auto * const fp = matrix_file.get();
 
   if (fp == nullptr)
   {
@@ -470,8 +472,6 @@ auto score_matrix_read_file(Parameters const & parameters, char const * matrix,
         fatal(message);
       }
     }
-    
-  static_cast<void>(fclose(fp));  // an input file
 }
 
 auto score_matrix_read_string(Parameters const & parameters, char const * matrix,
