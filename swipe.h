@@ -49,6 +49,7 @@
 #include "kernel_sizes.h"
 #include "gap_penalties.h"
 #include "parameters.h"
+#include "translation.h"
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;
@@ -79,18 +80,6 @@ inline auto score_matrix_cell(std::size_t const row, std::size_t const column) -
   assert((row < score_matrix_width) and (column < score_matrix_width));
   return (row * score_matrix_width) + column;
 }
-
-// the genetic codes 1 to 23 (nullptr: no code of that number)
-constexpr std::size_t gencode_count = 23;
-extern std::array<char const *, gencode_count> const gencode_names;
-
-constexpr std::size_t translation_table_size = nucleotide_codes * nucleotide_codes * nucleotide_codes;
-
-// the codon translation table of a genetic code (16 x 16 x 16 codes of
-// nucleotides), in query.cc: the one of the query (-Q) is held by the
-// query reader (query_init()), the one of the database (-D) by the
-// database (blastdb::open())
-auto translation_table(long tableno) -> std::array<char, translation_table_size>;
 
 struct sequence
 {
@@ -206,19 +195,6 @@ auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrand
                 long query_gencode) -> QueryReaderPtr;
 auto query_read(QueryReader & reader, Query & query) -> bool;
 auto query_show(std::FILE * out, Query const & query) -> void;
-
-// the reverse complement of a nucleotide sequence, NUL-terminated, into
-// complement (at least sequence.size() + 1 bytes)
-auto reverse_complement(View<char> sequence, Span<char> complement) -> void;
-auto revcompl(View<char> sequence) -> Buffer<char>;
-
-// the translation of one strand and frame of a nucleotide sequence
-// with a genetic code table (of the query or of the database),
-// NUL-terminated, into prot (at least length / 3 + 1 bytes); returns
-// the protein length
-auto translate_codons(View<char> sequence, StrandFrame where,
-                      std::array<char, translation_table_size> const & table,
-                      Span<char> prot) -> long;
 
 struct asnparse_info;
 
