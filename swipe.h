@@ -50,6 +50,7 @@
 #include "gap_penalties.h"
 #include "parameters.h"
 #include "translation.h"
+#include "query.h"
 
 // "SWIPE X.Y.Z": the program name and its version (defined in swipe.cc)
 extern char const * const swipe_name_and_version;
@@ -80,34 +81,6 @@ inline auto score_matrix_cell(std::size_t const row, std::size_t const column) -
   assert((row < score_matrix_width) and (column < score_matrix_width));
   return (row * score_matrix_width) + column;
 }
-
-struct sequence
-{
-  char * seq;  // storage.data(), or nullptr
-  long len;
-  Buffer<char> storage;  // owns seq
-
-  // the residues, as a read-only view
-  auto view() const -> View<char>
-  {
-    assert(len >= 0);
-    return View<char>(seq, static_cast<std::size_t>(len));
-  }
-};
-
-// a query: its sequence (nucleotides: 2 strands; amino acids, or
-// the 6 frames of a translated query), read by query_read()
-struct Query
-{
-  std::array<struct sequence, strand_count> nt; /* 2 strands */
-  std::array<struct sequence, frame_count> aa; /* 6 frames */
-  std::string description;
-  SymbolType symtype;
-  char const * sym;
-};
-
-//extern char * qseq;
-//extern long qlen;
 
 // a date of the outputs ("%a, %e %b %Y %T UTC"): at most 29 characters,
 // "Wed, 30 Sep 2026 07:10:01 UTC", and the terminating NUL
@@ -179,22 +152,6 @@ struct Reader
 };
 
 }  // namespace blastdb
-
-// the query file and the settings of its queries (query.cc), owned
-// by a QueryReaderPtr from query_init(); the deleter closes the file
-struct QueryReader;
-
-struct QueryReaderDelete
-{
-  auto operator()(QueryReader * reader) const noexcept -> void;
-};
-
-using QueryReaderPtr = std::unique_ptr<QueryReader, QueryReaderDelete>;
-
-auto query_init(char const * query_filename, SymbolType symbol_type, QueryStrands strands,
-                long query_gencode) -> QueryReaderPtr;
-auto query_read(QueryReader & reader, Query & query) -> bool;
-auto query_show(std::FILE * out, Query const & query) -> void;
 
 struct asnparse_info;
 
