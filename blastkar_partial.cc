@@ -33,6 +33,11 @@
 #include <cmath>  // std::ceil, std::log, std::sqrt
 #include <cstdint>  // std::int32_t, std::int64_t
 
+// the NCBI integer types: 4 and 8 bytes
+using Int4 = std::int32_t;
+using Int8 = std::int64_t;
+using Nlm_FloatHi = double;
+
 constexpr Int4 BLAST_MATRIX_NOMINAL = 0;
 constexpr Int4 BLAST_MATRIX_BEST = 1;
 constexpr Int4 INT2_MAX = 32767;

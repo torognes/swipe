@@ -98,9 +98,4 @@ struct SearchRun
   struct time_info ti;
 };
 
-// the NCBI integer types of blastkar_partial.ccc: 4 and 8 bytes
-using Int4 = std::int32_t;
-using Int8 = std::int64_t;
-using Nlm_FloatHi = double;
-
 #endif  // SWIPE_H
